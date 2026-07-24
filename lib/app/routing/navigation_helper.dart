@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'page_transition.dart';
-import '../constants/routes.dart';
+import '../../core/constants/routes.dart';
 
 import '../../presentation/screens/home_screen.dart';
 import '../../presentation/screens/setting_screen.dart';

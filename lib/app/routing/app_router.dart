@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
 
 import '../../presentation/screens/splash_screen.dart';
 import '../../presentation/screens/welcome_screen.dart';
@@ -12,7 +14,8 @@ import '../../presentation/screens/notification_test_screen.dart';
 import '../../presentation/screens/financial_profile_screen.dart';
 import '../../domain/entities/expense.dart';
 import '../../domain/repositories/user_behavior_repository.dart';
-import '../constants/routes.dart';
+import '../../data/infrastructure/services/settings_service.dart';
+import '../../core/constants/routes.dart';
 import 'page_transition.dart';
 import '../../di/injection_container.dart' as di;
 import 'navigation_keys.dart';
@@ -71,7 +74,10 @@ class AppRouter {
 
       case Routes.home:
         return PageTransition(
-          child: const HomeScreen(),
+          child: ChangeNotifierProvider.value(
+            value: di.sl<SettingsService>(),
+            child: const HomeScreen(),
+          ),
           type: TransitionType.smoothFadeSlide,
           duration: const Duration(milliseconds: 350),
           curve: Curves.easeInOutCubic,
@@ -106,6 +112,9 @@ class AppRouter {
         );
 
       case Routes.notificationTest:
+        if (!kDebugMode) {
+          return _errorRoute(settings, 'Notification test tools are disabled');
+        }
         return PageTransition(
           child: const NotificationTestScreen(),
           type: TransitionType.smoothFadeSlide,
