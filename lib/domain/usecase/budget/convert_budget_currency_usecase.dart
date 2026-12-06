@@ -25,7 +25,7 @@ class ConvertBudgetCurrencyUseCase {
       // If no budget, return null
       if (budget == null) {
         debugPrint(
-            '💱 ConvertBudgetCurrency: No budget found for month: $monthId');
+            'convert_budget_currency_usecase: Diagnostic output redacted');
         return null;
       }
 
@@ -38,14 +38,12 @@ class ConvertBudgetCurrencyUseCase {
 
       if (budget.currency == targetCurrency) {
         debugPrint(
-            '💱 ConvertBudgetCurrency: Budget already in target currency ($targetCurrency)');
+            'convert_budget_currency_usecase: Diagnostic output redacted');
         return budget;
       }
 
-      debugPrint(
-          '💱 ConvertBudgetCurrency: Starting conversion from ${budget.currency} to $targetCurrency');
-      debugPrint(
-          '💱 ConvertBudgetCurrency: Current budget total: ${budget.total}');
+      debugPrint('convert_budget_currency_usecase: Diagnostic output redacted');
+      debugPrint('convert_budget_currency_usecase: Diagnostic output redacted');
 
       // Perform conversion
       final convertedBudget =
@@ -53,14 +51,14 @@ class ConvertBudgetCurrencyUseCase {
 
       if (convertedBudget != null) {
         debugPrint(
-            '💱 ConvertBudgetCurrency: Conversion completed - new total: ${convertedBudget.total}');
+            'convert_budget_currency_usecase: Diagnostic output redacted');
       } else {
         debugPrint('💱 ConvertBudgetCurrency: Conversion failed');
       }
 
       return convertedBudget;
     } catch (e) {
-      debugPrint('💱 ConvertBudgetCurrency: Error in currency conversion: $e');
+      debugPrint('convert_budget_currency_usecase: Diagnostic output redacted');
       _isConvertingCurrency = false;
       rethrow;
     }
@@ -72,7 +70,8 @@ class ConvertBudgetCurrencyUseCase {
     // Check if the currency is already the same
     if (budget.currency == newCurrency) {
       if (kDebugMode) {
-        print('Budget currency already matches new currency: $newCurrency');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
       }
       return budget;
     }
@@ -91,9 +90,10 @@ class ConvertBudgetCurrencyUseCase {
       _isConvertingCurrency = true;
 
       if (kDebugMode) {
-        print(
-            'Currency changed to $newCurrency - updating budget from ${budget.currency}');
-        print('Before conversion - Budget total: ${budget.total}');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
       }
 
       // Convert the budget using our enhanced CurrencyConversionService
@@ -120,8 +120,8 @@ class ConvertBudgetCurrencyUseCase {
         );
 
         if (kDebugMode) {
-          print(
-              'Converted category "$categoryId": Budget ${categoryBudget.budget} $oldCurrency → $convertedBudget $newCurrency');
+          debugPrint(
+              'convert_budget_currency_usecase: Diagnostic output redacted');
         }
       }
 
@@ -145,30 +145,33 @@ class ConvertBudgetCurrencyUseCase {
       );
 
       if (kDebugMode) {
-        print(
-            'Converted total budget: ${budget.total} $oldCurrency → ${convertedBudget.total} $newCurrency');
-        print(
-            'Converted left budget: ${budget.left} $oldCurrency → ${convertedBudget.left} $newCurrency');
-        print(
-            'Converted saving: ${budget.saving} $oldCurrency → ${convertedBudget.saving} $newCurrency');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
       }
 
       // Save the converted budget
       if (kDebugMode) {
-        print('Saving converted budget with currency: $newCurrency');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
       }
       await _budgetRepository.setBudget(monthId, convertedBudget);
 
       if (kDebugMode) {
-        print(
-            'Budget successfully converted and saved with new currency: $newCurrency');
-        print('Final budget total: ${convertedBudget.total}');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
       }
 
       return convertedBudget;
     } catch (e) {
       if (kDebugMode) {
-        print('Error handling currency change: $e');
+        debugPrint(
+            'convert_budget_currency_usecase: Diagnostic output redacted');
       }
       rethrow;
     } finally {

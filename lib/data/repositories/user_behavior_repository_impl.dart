@@ -1,4 +1,3 @@
-
 import '../../domain/entities/user_behavior_profile.dart';
 import '../../domain/repositories/user_behavior_repository.dart';
 import '../datasources/user_behavior_local_data_source.dart';

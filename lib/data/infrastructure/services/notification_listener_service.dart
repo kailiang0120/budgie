@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart'; // Added for kDebugMode
 
 import 'permission_handler_service.dart';
 import '../../../domain/services/expense_extraction_service.dart';
-import '../../../di/injection_container.dart' as di;
 import 'settings_service.dart'; // Added for SettingsService
 
 /// Service responsible for listening to system notifications
@@ -16,28 +15,36 @@ import 'settings_service.dart'; // Added for SettingsService
 /// service (e.g., DataCollectionService) at app startup ONLY if the user
 /// has enabled expense detection in the app settings.
 class NotificationListenerService {
-  static final NotificationListenerService _instance =
-      NotificationListenerService._internal();
-  factory NotificationListenerService() => _instance;
-  NotificationListenerService._internal();
+  NotificationListenerService({
+    required PermissionHandlerService permissionHandler,
+    required ExpenseExtractionDomainService Function()
+        expenseExtractionServiceProvider,
+  })  : _permissionHandler = permissionHandler,
+        _expenseExtractionServiceProvider = expenseExtractionServiceProvider;
 
   // Method channel for native communication
   static const platform = MethodChannel('com.kai.budgie/notification_listener');
 
   // Callback for notification events
   Function(String title, String content, String packageName, DateTime timestamp,
-      String eventId)?
-      _onNotificationReceived;
+      String eventId)? _onNotificationReceived;
   bool _isListening = false;
   bool _isInitialized = false;
   bool _isServiceEnabled = false;
   bool _hasPermissions = false;
 
   // Dependencies
-  late final PermissionHandlerService _permissionHandler;
+  final PermissionHandlerService _permissionHandler;
+  final ExpenseExtractionDomainService Function()
+      _expenseExtractionServiceProvider;
+  SettingsService? _settingsService;
+
+  bool get _notificationsEnabled =>
+      _settingsService?.allowNotification ?? false;
 
   /// Initialize the notification listener service
-  Future<void> initialize() async {
+  Future<void> initialize({SettingsService? settingsService}) async {
+    _settingsService ??= settingsService;
     if (_isInitialized) {
       debugPrint(
           '🔔 NotificationListenerService: Already initialized, skipping');
@@ -46,9 +53,6 @@ class NotificationListenerService {
 
     try {
       debugPrint('🔔 NotificationListenerService: Initializing...');
-
-      // Initialize service dependencies
-      _permissionHandler = PermissionHandlerService();
 
       // Check current state
       await _updateServiceState();
@@ -60,10 +64,10 @@ class NotificationListenerService {
       _isInitialized = true;
 
       debugPrint('✅ NotificationListenerService: Initialization completed');
-      debugPrint('📊 Service State: $_getDetailedStateString()');
-    } catch (e, stackTrace) {
-      debugPrint('❌ NotificationListenerService: Initialization failed: $e');
-      debugPrint('📍 Stack trace: $stackTrace');
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
+    } catch (_) {
+      debugPrint('NotificationListenerService: Initialization failed');
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
       rethrow;
     }
   }
@@ -73,9 +77,10 @@ class NotificationListenerService {
       Function(String title, String content, String packageName,
               DateTime timestamp, String eventId)
           callback) {
-    _onNotificationReceived = (title, content, packageName, timestamp, eventId) {
+    _onNotificationReceived =
+        (title, content, packageName, timestamp, eventId) {
       // Check if notifications are enabled before processing
-      if (!SettingsService.notificationsEnabled) {
+      if (!_notificationsEnabled) {
         debugPrint(
             '🔔 NotificationListenerService: Notifications are disabled in settings. Skipping processing.');
         return;
@@ -134,11 +139,10 @@ class NotificationListenerService {
       _isListening = true;
       debugPrint(
           '✅ NotificationListenerService: Notification listening started');
-      debugPrint('📊 Service State: $_getDetailedStateString()');
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
       return true;
-    } catch (e) {
-      debugPrint(
-          '❌ NotificationListenerService: Failed to start listening: $e');
+    } catch (_) {
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
       _isListening = false;
       return false;
     }
@@ -156,9 +160,8 @@ class NotificationListenerService {
       try {
         await platform.invokeMethod('stopListening');
         debugPrint('✅ NotificationListenerService: Platform listener stopped');
-      } catch (e) {
-        debugPrint(
-            '⚠️ NotificationListenerService: Error stopping platform listener: $e');
+      } catch (_) {
+        debugPrint('NotificationListenerService: Diagnostic output redacted');
       }
 
       // No background execution to disable since we're not using FlutterBackground
@@ -167,9 +170,9 @@ class NotificationListenerService {
       _isListening = false;
       debugPrint(
           '✅ NotificationListenerService: Notification listening stopped');
-      debugPrint('📊 Service State: $_getDetailedStateString()');
-    } catch (e) {
-      debugPrint('❌ NotificationListenerService: Error stopping listener: $e');
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
+    } catch (_) {
+      debugPrint('NotificationListenerService: Error stopping listener');
       // Force stop even if there were errors
       _isListening = false;
     }
@@ -186,9 +189,8 @@ class NotificationListenerService {
         // Try to verify the connection by checking if the service is responding
         final isServiceEnabled = await checkNotificationServiceEnabled();
         isActuallyListening = isServiceEnabled && _isListening;
-      } catch (e) {
-        debugPrint(
-            '⚠️ NotificationListenerService: Could not verify connection: $e');
+      } catch (_) {
+        debugPrint('NotificationListenerService: Diagnostic output redacted');
         isActuallyListening = false;
       }
     }
@@ -213,8 +215,7 @@ class NotificationListenerService {
   /// Check if notification permission is granted
   Future<bool> checkNotificationPermission() async {
     final hasPermission = await _permissionHandler.hasNotificationPermission();
-    debugPrint(
-        '🔐 NotificationListenerService: Basic permission check: $hasPermission');
+    debugPrint('NotificationListenerService: Diagnostic output redacted');
     return hasPermission;
   }
 
@@ -222,8 +223,7 @@ class NotificationListenerService {
   Future<bool> checkNotificationListenerPermission() async {
     final hasPermission =
         await _permissionHandler.hasNotificationListenerPermission();
-    debugPrint(
-        '🔐 NotificationListenerService: Listener permission check: $hasPermission');
+    debugPrint('NotificationListenerService: Diagnostic output redacted');
     return hasPermission;
   }
 
@@ -234,14 +234,12 @@ class NotificationListenerService {
         final result =
             await platform.invokeMethod<bool>('isNotificationServiceEnabled');
         final enabled = result ?? false;
-        debugPrint(
-            '⚙️ NotificationListenerService: Service enabled check: $enabled');
+        debugPrint('NotificationListenerService: Diagnostic output redacted');
         return enabled;
       }
       return true; // Non-Android platforms don't need this
-    } catch (e) {
-      debugPrint(
-          '❌ NotificationListenerService: Error checking service enabled: $e');
+    } catch (_) {
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
       return false;
     }
   }
@@ -256,8 +254,7 @@ class NotificationListenerService {
     // Update state after permission request
     await _updateServiceState();
 
-    debugPrint(
-        '🔐 NotificationListenerService: Permission request result: ${result.message}');
+    debugPrint('NotificationListenerService: Diagnostic output redacted');
     return result;
   }
 
@@ -268,10 +265,9 @@ class NotificationListenerService {
           .hasPermissionsForFeature(PermissionFeature.notifications);
       _isServiceEnabled = await checkNotificationServiceEnabled();
 
-      debugPrint(
-          '📊 NotificationListenerService: State updated - Permissions: $_hasPermissions, Service: $_isServiceEnabled');
-    } catch (e) {
-      debugPrint('❌ NotificationListenerService: Error updating state: $e');
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
+    } catch (_) {
+      debugPrint('NotificationListenerService: Error updating state');
     }
   }
 
@@ -289,21 +285,13 @@ class NotificationListenerService {
     required String eventId,
   }) async {
     // Check if notifications are enabled before processing
-    if (!SettingsService.notificationsEnabled) {
+    if (!_notificationsEnabled) {
       debugPrint(
           '🔔 NotificationListenerService: Notifications are disabled in settings. Skipping hybrid detection.');
       return;
     }
     try {
-      if (!di.sl.isRegistered<ExpenseExtractionDomainService>()) {
-        if (kDebugMode) {
-          debugPrint(
-              '� NotificationListener: Expense extraction service not registered, skipping processing');
-        }
-        return;
-      }
-
-      final extractionService = di.sl<ExpenseExtractionDomainService>();
+      final extractionService = _expenseExtractionServiceProvider();
 
       // Ensure the service itself is initialized (loads TFLite model)
       if (!extractionService.isInitialized) {
@@ -340,7 +328,7 @@ class NotificationListenerService {
       if (extractionResult != null) {
         debugPrint('✅ NotificationListener: Expense detected and extracted!');
         if (kDebugMode && stopwatch != null) {
-          debugPrint('⏱️ Processing Time: ${stopwatch.elapsedMilliseconds}ms');
+          debugPrint('NotificationListenerService: Diagnostic output redacted');
         }
 
         // The service automatically:
@@ -354,12 +342,11 @@ class NotificationListenerService {
         debugPrint(
             '📱 NotificationListener: Notification classified as non-expense or extraction failed');
         if (kDebugMode && stopwatch != null) {
-          debugPrint(
-              '⏱️ Classification Time: ${stopwatch.elapsedMilliseconds}ms');
+          debugPrint('NotificationListenerService: Diagnostic output redacted');
         }
       }
-    } catch (e) {
-      debugPrint('❌ NotificationListener: Hybrid processing failed: $e');
+    } catch (_) {
+      debugPrint('NotificationListener: Hybrid processing failed');
     }
   }
 
@@ -370,7 +357,7 @@ class NotificationListenerService {
     required String packageName,
   }) async {
     try {
-      final expenseService = di.sl<ExpenseExtractionDomainService>();
+      final expenseService = _expenseExtractionServiceProvider();
 
       if (!expenseService.isInitialized) return;
 
@@ -381,18 +368,17 @@ class NotificationListenerService {
       if (kDebugMode) {
         classificationStopwatch = Stopwatch()..start();
       }
-      
+
       final isExpense = await expenseService.classifyNotification(
         title: title,
         content: content,
         source: packageName,
         packageName: packageName,
       );
-      
+
       if (kDebugMode) {
         classificationStopwatch?.stop();
-        debugPrint(
-            '🤖 Classification: ${isExpense ? "EXPENSE" : "NOT EXPENSE"} (${classificationStopwatch?.elapsedMilliseconds ?? 0}ms)');
+        debugPrint('NotificationListenerService: Diagnostic output redacted');
       }
 
       if (isExpense) {
@@ -408,7 +394,7 @@ class NotificationListenerService {
           source: packageName,
           packageName: packageName,
         );
-        
+
         if (kDebugMode) {
           extractionStopwatch?.stop();
         }
@@ -421,12 +407,12 @@ class NotificationListenerService {
         } else {
           if (kDebugMode) {
             debugPrint(
-                '❌ Extraction: FAILED (${extractionStopwatch?.elapsedMilliseconds ?? 0}ms)');
+                'NotificationListenerService: Diagnostic output redacted');
           }
         }
       }
-    } catch (e) {
-      debugPrint('❌ NotificationListener: Step-by-step processing failed: $e');
+    } catch (_) {
+      debugPrint('NotificationListener: Step-by-step processing failed');
     }
   }
 
@@ -441,8 +427,8 @@ class NotificationListenerService {
       platform.setMethodCallHandler(_handleNotificationData);
       debugPrint(
           '✅ NotificationListenerService: Method channel setup completed');
-    } catch (e) {
-      debugPrint('❌ NotificationListenerService: Background setup failed: $e');
+    } catch (_) {
+      debugPrint('NotificationListenerService: Background setup failed');
     }
   }
 
@@ -452,9 +438,8 @@ class NotificationListenerService {
       // It's a system service that runs independently
       debugPrint(
           '✅ NotificationListenerService: Background service setup completed (system service)');
-    } catch (e) {
-      debugPrint(
-          '❌ NotificationListenerService: Background service failed: $e');
+    } catch (_) {
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
     }
   }
 
@@ -462,8 +447,8 @@ class NotificationListenerService {
     try {
       await platform.invokeMethod('startListening');
       debugPrint('✅ NotificationListenerService: Platform listener started');
-    } catch (e) {
-      debugPrint('❌ NotificationListenerService: Platform listener failed: $e');
+    } catch (_) {
+      debugPrint('NotificationListenerService: Platform listener failed');
       rethrow;
     }
   }
@@ -481,18 +466,18 @@ class NotificationListenerService {
       final eventId = data['eventId']?.toString() ??
           '$packageName:${timestamp.millisecondsSinceEpoch}';
 
-      debugPrint(
-          '🔔 NotificationListenerService: Raw notification received from $packageName');
+      debugPrint('NotificationListenerService: Diagnostic output redacted');
 
       // Filter out system notifications and other irrelevant sources
-        if (_shouldIgnoreNotification(packageName, title, content)) {
-          debugPrint('Ignoring filtered notification');
+      if (_shouldIgnoreNotification(packageName, title, content)) {
+        debugPrint('Ignoring filtered notification');
         return;
       }
 
       if (_onNotificationReceived != null) {
-          debugPrint('Processing notification');
-        _onNotificationReceived!(title, content, packageName, timestamp, eventId);
+        debugPrint('Processing notification');
+        _onNotificationReceived!(
+            title, content, packageName, timestamp, eventId);
       } else {
         debugPrint(
             '⚠️ NotificationListenerService: No callback set for notification processing');

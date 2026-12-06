@@ -26,6 +26,7 @@ import '../data/datasources/local_data_source.dart';
 import '../data/datasources/local_data_source_impl.dart';
 import '../data/datasources/user_behavior_local_data_source.dart';
 import '../data/datasources/analysis_local_data_source.dart';
+import '../data/infrastructure/storage/settings_storage.dart';
 
 // Services
 import '../data/infrastructure/services/background_task_service.dart';
@@ -66,17 +67,15 @@ import '../domain/usecase/goals/get_goals_usecase.dart';
 import '../domain/usecase/goals/manage_goals_usecase.dart';
 import '../domain/usecase/goals/allocate_savings_to_goals_usecase.dart';
 
-import 'performance_tracker.dart';
-
 /// Service locator instance
 final sl = GetIt.instance;
 
 Future<void> init() async {
-  // Performance Tracker
-  sl.registerLazySingleton(() => PerformanceTracker());
-
   // App Database - LazyDatabase already handles lazy opening
-  sl.registerLazySingleton(() => AppDatabase());
+  sl.registerLazySingleton<AppDatabase>(
+    () => AppDatabase(),
+    dispose: (database) => database.close(),
+  );
 
   // Register DAOs
   sl.registerLazySingleton(() => sl<AppDatabase>().exchangeRatesDao);
@@ -88,8 +87,12 @@ Future<void> init() async {
   sl.registerLazySingleton(() => sl<AppDatabase>().goalHistoryDao);
 
   // External
-  sl.registerLazySingleton(() => http.Client());
+  sl.registerLazySingleton<http.Client>(
+    () => http.Client(),
+    dispose: (client) => client.close(),
+  );
   sl.registerLazySingleton(() => const Uuid());
+  sl.registerLazySingleton(() => SettingsStorage());
 
   // =================================================================
   // DataSources
@@ -120,35 +123,49 @@ Future<void> init() async {
   // =================================================================
   sl.registerLazySingleton<ConnectivityService>(
       () => ConnectivityServiceImpl());
-  sl.registerLazySingleton(() => BudgieApiClient());
-  sl.registerLazySingleton(() => SettingsService());
-  sl.registerLazySingleton(() => NotificationService());
-  sl.registerLazySingleton(() => PermissionHandlerService());
-  sl.registerLazySingleton(() => NotificationListenerService());
-
+  sl.registerLazySingleton(() => PermissionHandlerService(),
+      dispose: (service) => service.dispose());
+  sl.registerLazySingleton(
+      () => NotificationListenerService(
+            permissionHandler: sl<PermissionHandlerService>(),
+            expenseExtractionServiceProvider: () =>
+                sl<ExpenseExtractionDomainService>(),
+          ),
+      dispose: (service) => service.dispose());
+  sl.registerLazySingleton(
+      () => SettingsService(
+            storage: sl<SettingsStorage>(),
+            permissionHandler: sl<PermissionHandlerService>(),
+            notificationListenerService: sl<NotificationListenerService>(),
+            initializeExpenseExtraction: () =>
+                sl<ExpenseExtractionDomainService>().initialize(),
+          ),
+      dispose: (service) => service.dispose());
+  sl.registerLazySingleton(
+      () => NotificationService(settingsService: sl<SettingsService>()),
+      dispose: (service) => service.dispose());
+  sl.registerLazySingleton(
+      () => BudgieApiClient(
+          client: sl<http.Client>(),
+          connectivityService: sl<ConnectivityService>()),
+      dispose: (service) => service.dispose());
   sl.registerLazySingleton(() => BackgroundTaskService());
-
-  sl.registerLazySingleton(() {
-    final service = CurrencyConversionService();
-    service.setConnectivityService(sl<ConnectivityService>());
-    return service;
-  });
-
+  sl.registerLazySingleton(
+      () => CurrencyConversionService(client: sl<http.Client>()));
   sl.registerLazySingleton<ExpenseExtractionService>(
-      () => ExpenseExtractionServiceImpl());
-
-  // Register ExpenseExtractionDomainService
-  sl.registerLazySingleton(() {
-    final domainService = ExpenseExtractionDomainService();
-    // Set up dependencies
-    domainService.setExtractionService(sl<ExpenseExtractionService>());
-    domainService.setNotificationService(sl<NotificationService>());
-    return domainService;
-  });
-
-  sl.registerLazySingleton(() => BudgetCalculationService(
-        currencyService: sl<CurrencyConversionService>(),
+      () => ExpenseExtractionServiceImpl(
+            apiClient: sl<BudgieApiClient>(),
+            connectivityService: sl<ConnectivityService>(),
+          ),
+      dispose: (service) =>
+          (service as ExpenseExtractionServiceImpl).dispose());
+  sl.registerLazySingleton(() => ExpenseExtractionDomainService(
+        extractionService: sl<ExpenseExtractionService>(),
+        notificationService: sl<NotificationService>(),
+        apiClient: sl<BudgieApiClient>(),
       ));
+  sl.registerLazySingleton(() => BudgetCalculationService(
+      currencyService: sl<CurrencyConversionService>()));
   sl.registerLazySingleton(() => BudgetReallocationService(
         budgetRepository: sl<BudgetRepository>(),
         expensesRepository: sl<ExpensesRepository>(),
@@ -159,12 +176,10 @@ Future<void> init() async {
         settingsService: sl<SettingsService>(),
         reallocateBudgetUseCase: sl<ReallocateBudgetUseCase>(),
       ));
-  sl.registerLazySingleton(() {
-    final service = SpendingBehaviorAnalysisService();
-    service.setBudgieApiClient(sl<BudgieApiClient>());
-    service.setConnectivityService(sl<ConnectivityService>());
-    return service;
-  });
+  sl.registerLazySingleton(() => SpendingBehaviorAnalysisService(
+        apiClient: sl<BudgieApiClient>(),
+        connectivityService: sl<ConnectivityService>(),
+      ));
   sl.registerLazySingleton(() => GoalFundingService());
 
   // =================================================================
@@ -190,27 +205,18 @@ Future<void> init() async {
       budgetCalculationService: sl()));
 
   // Expenses use cases
-  sl.registerLazySingleton(() => AddExpenseUseCase(
-      expensesRepository: sl(),
-      refreshBudgetUseCase: sl(),
-      connectivityService: sl(),
-      settingsService: sl()));
+  sl.registerLazySingleton(() =>
+      AddExpenseUseCase(expensesRepository: sl(), refreshBudgetUseCase: sl()));
   sl.registerLazySingleton(() => CalculateExpenseTotalsUseCase(
       settingsService: sl(), currencyConversionService: sl()));
   sl.registerLazySingleton(() => DeleteExpenseUseCase(
-      expensesRepository: sl(),
-      refreshBudgetUseCase: sl(),
-      connectivityService: sl(),
-      settingsService: sl()));
+      expensesRepository: sl(), refreshBudgetUseCase: sl()));
   sl.registerLazySingleton(() => FilterExpensesUseCase());
   sl.registerLazySingleton(() => LoadExpensesUseCase(expensesRepository: sl()));
   sl.registerLazySingleton(
       () => ProcessRecurringExpensesUseCase(expensesRepository: sl()));
   sl.registerLazySingleton(() => UpdateExpenseUseCase(
-      expensesRepository: sl(),
-      refreshBudgetUseCase: sl(),
-      connectivityService: sl(),
-      settingsService: sl()));
+      expensesRepository: sl(), refreshBudgetUseCase: sl()));
 
   // Goals use cases
   sl.registerLazySingleton(() => GetGoalsUseCase(goalsRepository: sl()));

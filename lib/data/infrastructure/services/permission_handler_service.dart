@@ -5,17 +5,11 @@ import 'package:flutter/services.dart';
 import 'dart:io';
 import 'dart:async';
 
-import 'settings_service.dart';
-
 /// Comprehensive service for managing all app permissions
 /// Provides centralized permission handling with proper platform support
 /// This is the single source of truth for all permission-related operations
 class PermissionHandlerService with WidgetsBindingObserver {
-  // Singleton instance
-  static final PermissionHandlerService _instance =
-      PermissionHandlerService._internal();
-  factory PermissionHandlerService() => _instance;
-  PermissionHandlerService._internal() {
+  PermissionHandlerService() {
     // Add app lifecycle observer to detect when app returns from settings
     WidgetsBinding.instance.addObserver(this);
   }
@@ -26,18 +20,12 @@ class PermissionHandlerService with WidgetsBindingObserver {
   // Track if method channel is ready
   bool _isMethodChannelReady = false;
 
-  // Settings service reference
-  // ignore: unused_field
-  late final SettingsService _settingsService;
-
   // Permission request tracking
   final Map<Permission, Completer<bool>> _pendingPermissions = {};
   bool _isWaitingForPermission = false;
 
   /// Initialize the service with required dependencies
-  Future<void> initialize(SettingsService settingsService) async {
-    _settingsService = settingsService;
-
+  Future<void> initialize() async {
     // Test method channel availability
     await _testMethodChannel();
 
@@ -62,14 +50,12 @@ class PermissionHandlerService with WidgetsBindingObserver {
           await platform.invokeMethod<int>('getAndroidSdkVersion');
       _isMethodChannelReady = sdkVersion != null;
       if (kDebugMode) {
-        debugPrint(
-            '🔐 PermissionHandlerService: Method channel test successful, SDK version: $sdkVersion');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
-    } catch (e) {
+    } catch (_) {
       _isMethodChannelReady = false;
       if (kDebugMode) {
-        debugPrint(
-            '⚠️ PermissionHandlerService: Method channel not ready yet: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
     }
   }
@@ -86,14 +72,13 @@ class PermissionHandlerService with WidgetsBindingObserver {
         if (_isMethodChannelReady) {
           if (kDebugMode) {
             debugPrint(
-                '✅ PermissionHandlerService: Method channel ready after retry attempt $attempt');
+                'permission_handler_service: Diagnostic output redacted');
           }
           return;
         }
-      } catch (e) {
+      } catch (_) {
         if (kDebugMode) {
-          debugPrint(
-              '⚠️ PermissionHandlerService: Retry attempt $attempt failed: $e');
+          debugPrint('permission_handler_service: Diagnostic output redacted');
         }
       }
     }
@@ -136,10 +121,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
         return status.isGranted;
       }
       return true; // Default to true for other platforms
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '🔐 PermissionHandlerService: Error checking notification permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -169,10 +153,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
 
       final result = await platform.invokeMethod('checkNotificationAccess');
       return result as bool? ?? false;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '🔐 PermissionHandlerService: Error checking notification listener permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -195,10 +178,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
         return photos.isGranted;
       }
       return true; // Default to true for other platforms
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '🔐 PermissionHandlerService: Error checking storage permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -209,10 +191,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
     try {
       final status = await Permission.camera.status;
       return status.isGranted;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '🔐 PermissionHandlerService: Error checking camera permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -223,10 +204,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
     try {
       final status = await Permission.location.status;
       return status.isGranted;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '🔐 PermissionHandlerService: Error checking location permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -240,10 +220,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
         return status.isGranted;
       }
       return true; // Not applicable on other platforms
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '🔐 PermissionHandlerService: Error checking battery optimization permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -300,17 +279,15 @@ class PermissionHandlerService with WidgetsBindingObserver {
         final granted = status.isGranted;
 
         if (kDebugMode) {
-          debugPrint(
-              '🔐 PermissionHandlerService: Notification permission ${granted ? 'granted' : 'denied'}');
+          debugPrint('permission_handler_service: Diagnostic output redacted');
         }
         return granted;
       }
 
       return true; // Default to true for other platforms
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to request notification permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -374,10 +351,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
       }
       await platform.invokeMethod('requestNotificationAccess');
       return true; // We can't know the result without context, assume success
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to request notification listener permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -391,10 +367,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
         return status.isGranted;
       }
       return true;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Error requesting battery optimization permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -425,10 +400,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
       }
 
       return true; // Default to true for other platforms
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to request storage permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -444,10 +418,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
 
       final status = await Permission.camera.request();
       return status.isGranted;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to request camera permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -463,10 +436,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
 
       final status = await Permission.location.request();
       return status.isGranted;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to request location permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -544,22 +516,22 @@ class PermissionHandlerService with WidgetsBindingObserver {
                 : 'Location permission denied',
           );
 
-    case PermissionFeature.all:
-      // Build all permission requests before any await to avoid using context across async gaps
-      final ctx = context; // capture locally
-      final notificationsFuture = requestPermissionsForFeature(
-        PermissionFeature.notifications, ctx);
-      final storageFuture =
-        requestPermissionsForFeature(PermissionFeature.storage, ctx);
-      final cameraFuture =
-        requestPermissionsForFeature(PermissionFeature.camera, ctx);
-      final locationFuture =
-        requestPermissionsForFeature(PermissionFeature.location, ctx);
+        case PermissionFeature.all:
+          // Build all permission requests before any await to avoid using context across async gaps
+          final ctx = context; // capture locally
+          final notificationsFuture = requestPermissionsForFeature(
+              PermissionFeature.notifications, ctx);
+          final storageFuture =
+              requestPermissionsForFeature(PermissionFeature.storage, ctx);
+          final cameraFuture =
+              requestPermissionsForFeature(PermissionFeature.camera, ctx);
+          final locationFuture =
+              requestPermissionsForFeature(PermissionFeature.location, ctx);
 
-      final notifications = await notificationsFuture;
-      final storage = await storageFuture;
-      final camera = await cameraFuture;
-      final location = await locationFuture;
+          final notifications = await notificationsFuture;
+          final storage = await storageFuture;
+          final camera = await cameraFuture;
+          final location = await locationFuture;
 
           final allGranted = notifications.isGranted &&
               storage.isGranted &&
@@ -574,15 +546,14 @@ class PermissionHandlerService with WidgetsBindingObserver {
                 : 'Some permissions were denied',
           );
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to request permissions for $feature: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return PermissionStatus(
         isGranted: false,
         feature: feature,
-        message: 'Error requesting permissions: $e',
+        message: 'Error requesting permissions',
       );
     }
   }
@@ -593,10 +564,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
   Future<void> openAppSettings() async {
     try {
       await openAppSettings();
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to open app settings: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
     }
   }
@@ -613,10 +583,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
       } else {
         await openAppSettings();
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to open notification settings: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
     }
   }
@@ -631,10 +600,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
         debugPrint(
             '🔐 PermissionHandlerService: Opened notification listener settings for disabling');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to open notification listener settings: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
     }
   }
@@ -645,10 +613,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
       if (!Platform.isAndroid) return false;
 
       return await hasNotificationListenerPermission();
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Error checking if notification access can be revoked: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -669,10 +636,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
       }
 
       await openNotificationListenerSettingsForDisabling();
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to request revoke notification listener permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
     }
   }
@@ -691,13 +657,12 @@ class PermissionHandlerService with WidgetsBindingObserver {
         'location': await hasLocationPermission(),
         'timestamp': DateTime.now().toIso8601String(),
       };
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Error getting permission status: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return {
-        'error': e.toString(),
+        'error': 'Permission status unavailable',
         'timestamp': DateTime.now().toIso8601String(),
       };
     }
@@ -720,8 +685,7 @@ class PermissionHandlerService with WidgetsBindingObserver {
         final status = await permission.status;
         completer.complete(status.isGranted);
         if (kDebugMode) {
-          debugPrint(
-              '📱 Resumed and completed permission check for $permission: ${status.isGranted}');
+          debugPrint('permission_handler_service: Diagnostic output redacted');
         }
       }
     }
@@ -808,8 +772,7 @@ class PermissionHandlerService with WidgetsBindingObserver {
       BuildContext context, Permission permission) async {
     try {
       if (kDebugMode) {
-        debugPrint(
-            '🔐 PermissionHandlerService: Requesting ${permission.toString()} permission...');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
 
       if (!context.mounted) return false;
@@ -818,20 +781,17 @@ class PermissionHandlerService with WidgetsBindingObserver {
 
       if (isGranted) {
         if (kDebugMode) {
-          debugPrint(
-              '🔐 PermissionHandlerService: ${permission.toString()} permission granted');
+          debugPrint('permission_handler_service: Diagnostic output redacted');
         }
       } else {
         if (kDebugMode) {
-          debugPrint(
-              '🔐 PermissionHandlerService: ${permission.toString()} permission denied');
+          debugPrint('permission_handler_service: Diagnostic output redacted');
         }
       }
       return isGranted;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Failed to request ${permission.toString()} permission: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -864,10 +824,9 @@ class PermissionHandlerService with WidgetsBindingObserver {
         return result ?? false;
       }
       return true; // Non-Android platforms don't need this special permission
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ PermissionHandlerService: Error checking notification service status: $e');
+        debugPrint('permission_handler_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -890,30 +849,26 @@ class PermissionHandlerService with WidgetsBindingObserver {
             await platform.invokeMethod<int>('getAndroidSdkVersion');
         return (sdkVersion ?? 0) >= 33; // Android 13 is API level 33
       }
-    } catch (e) {
-      debugPrint(
-          '❌ PermissionHandlerService: Error checking Android version via method channel: $e');
+    } catch (_) {
+      debugPrint('permission_handler_service: Diagnostic output redacted');
     }
 
     // Fallback: try to get Android version using Platform.operatingSystemVersion
     try {
       final versionString = Platform.operatingSystemVersion;
-      debugPrint(
-          '🔧 PermissionHandlerService: Using fallback version check: $versionString');
+      debugPrint('permission_handler_service: Diagnostic output redacted');
 
       // Parse version string like "Android 14.0.0"
       if (versionString.contains('Android')) {
         final versionMatch = RegExp(r'Android (\d+)').firstMatch(versionString);
         if (versionMatch != null) {
           final version = int.tryParse(versionMatch.group(1) ?? '0') ?? 0;
-          debugPrint(
-              '🔧 PermissionHandlerService: Parsed Android version: $version');
+          debugPrint('permission_handler_service: Diagnostic output redacted');
           return version >= 13; // Android 13 is version 13
         }
       }
     } catch (fallbackError) {
-      debugPrint(
-          '❌ PermissionHandlerService: Fallback version check also failed: $fallbackError');
+      debugPrint('permission_handler_service: Diagnostic output redacted');
     }
 
     // Default to false if we can't determine the version

@@ -24,7 +24,7 @@ class GoalIcon {
     } else {
       argb = int.tryParse(s);
     }
-  final color = Color(argb ?? Colors.blue.toARGB32());
+    final color = Color(argb ?? Colors.blue.toARGB32());
     final icon = _getIconFromName(iconName);
     return GoalIcon(icon: icon, name: iconName, color: color);
   }

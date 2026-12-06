@@ -62,7 +62,7 @@ class CalculateExpenseTotalsUseCase {
     List<Expense> expenses,
     String cacheKey,
     String targetCurrency,
-  ) {
+  ) async {
     final Map<String, double> categoryTotals = <String, double>{};
     double total = 0.0;
 

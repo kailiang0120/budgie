@@ -4,8 +4,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/routes.dart';
-import '../../core/router/page_transition.dart';
-import '../../core/router/navigation_helper.dart';
+import '../../app/routing/page_transition.dart';
+import '../../app/routing/navigation_helper.dart';
 import '../../presentation/viewmodels/theme_viewmodel.dart';
 import '../../presentation/viewmodels/budget_viewmodel.dart';
 
@@ -56,10 +56,10 @@ class _SettingScreenState extends State<SettingScreen> {
         }
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('❌ Error initializing SettingsService: $e');
+          debugPrint('setting_screen: Diagnostic output redacted');
         }
         // Create a new instance if DI fails
-        _settingsService = SettingsService();
+        _settingsService = di.sl<SettingsService>();
       }
 
       try {
@@ -69,7 +69,7 @@ class _SettingScreenState extends State<SettingScreen> {
         }
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('❌ Error initializing PermissionHandlerService: $e');
+          debugPrint('setting_screen: Diagnostic output redacted');
         }
         // We'll handle null _permissionHandler in methods that use it
       }
@@ -81,7 +81,7 @@ class _SettingScreenState extends State<SettingScreen> {
         }
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('❌ Error initializing BackgroundTaskService: $e');
+          debugPrint('setting_screen: Diagnostic output redacted');
         }
         // We'll handle null _backgroundTaskService in methods that use it
       }
@@ -105,7 +105,7 @@ class _SettingScreenState extends State<SettingScreen> {
       await _checkNotificationPermissionStatus();
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('❌ Error loading settings: $e');
+        debugPrint('setting_screen: Diagnostic output redacted');
       }
       setState(() {
         _isLoading = false;
@@ -135,7 +135,7 @@ class _SettingScreenState extends State<SettingScreen> {
         _permissionHandler = di.sl<PermissionHandlerService>();
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('❌ Failed to initialize PermissionHandler: $e');
+          debugPrint('setting_screen: Diagnostic output redacted');
         }
         return; // Exit early if we can't get the permission handler
       }
@@ -158,7 +158,7 @@ class _SettingScreenState extends State<SettingScreen> {
       // Do NOT update the app setting here!
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('❌ Error checking notification permission status: $e');
+        debugPrint('setting_screen: Diagnostic output redacted');
       }
     }
   }
@@ -170,8 +170,7 @@ class _SettingScreenState extends State<SettingScreen> {
           Provider.of<BudgetViewModel>(context, listen: false);
 
       if (kDebugMode) {
-        debugPrint(
-            'Currency change initiated: from ${_settingsService.currency} to $value');
+        debugPrint('SettingsScreen: Currency change initiated');
       }
 
       // Update local state immediately and set loading state
@@ -182,7 +181,7 @@ class _SettingScreenState extends State<SettingScreen> {
 
       // Convert the current month's budget before saving the preference.
       if (kDebugMode) {
-        debugPrint('Triggering budget currency conversion to: $value');
+        debugPrint('SettingsScreen: Budget currency conversion started');
       }
       await budgetViewModel.onCurrencyChanged(value);
       await _settingsService.updateCurrency(value);
@@ -202,9 +201,9 @@ class _SettingScreenState extends State<SettingScreen> {
           ),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('Error updating currency: $e');
+        debugPrint('SettingsScreen: Error updating currency');
       }
 
       // Revert local state on error and clear loading state
@@ -215,10 +214,11 @@ class _SettingScreenState extends State<SettingScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update currency: $e'),
+          const SnackBar(
+            content: Text(
+                'Failed to update currency. Check your connection and try again.'),
             backgroundColor: Colors.red,
-            duration: const Duration(seconds: 1),
+            duration: Duration(seconds: 1),
           ),
         );
       }
@@ -293,7 +293,7 @@ class _SettingScreenState extends State<SettingScreen> {
       }
 
       if (kDebugMode) {
-        debugPrint('Notification setting updated to: $value');
+        debugPrint('setting_screen: Diagnostic output redacted');
       }
 
       // Show confirmation
@@ -310,7 +310,7 @@ class _SettingScreenState extends State<SettingScreen> {
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('Error handling notification toggle: $e');
+        debugPrint('setting_screen: Diagnostic output redacted');
       }
       // Ensure the setting is off if any catastrophic error occurs.
       if (_settingsService.allowNotification) {
@@ -348,7 +348,7 @@ class _SettingScreenState extends State<SettingScreen> {
         _backgroundTaskService = di.sl<BackgroundTaskService>();
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('❌ Failed to initialize BackgroundTaskService: $e');
+          debugPrint('setting_screen: Diagnostic output redacted');
         }
         throw Exception('Background service is not available');
       }
@@ -389,7 +389,7 @@ class _SettingScreenState extends State<SettingScreen> {
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('❌ Error updating auto budget setting: $e');
+        debugPrint('setting_screen: Diagnostic output redacted');
       }
       if (mounted) {
         // Reset UI state on error
@@ -609,6 +609,4 @@ class _SettingScreenState extends State<SettingScreen> {
       ),
     );
   }
-
-
 }

@@ -50,8 +50,7 @@ class BudgetReallocationService {
   /// Returns the updated budget with AI-recommended reallocations applied.
   Future<Budget> reallocateBudget(String userId, String monthId) async {
     try {
-      debugPrint(
-          '🔄 BudgetReallocationService: Starting budget reallocation for $monthId');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
       if (!_isValidMonthId(monthId)) {
         throw ReallocationException('Invalid month ID format: $monthId');
@@ -83,7 +82,7 @@ class BudgetReallocationService {
           '✅ BudgetReallocationService: Reallocation completed successfully');
       return optimizedBudget;
     } catch (e, stackTrace) {
-      debugPrint('❌ BudgetReallocationService: Reallocation failed: $e');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
       final error = AppError.from(e, stackTrace);
       error.log();
       rethrow;
@@ -96,8 +95,7 @@ class BudgetReallocationService {
     String monthId,
   ) async {
     try {
-      debugPrint(
-          '🔍 BudgetReallocationService: Getting recommendations for $monthId');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
       final currentBudget = await _budgetRepository.getBudget(monthId);
       if (currentBudget == null) {
@@ -108,8 +106,7 @@ class BudgetReallocationService {
           await _prepareAnalysisRequest(userId, monthId, currentBudget);
       return await _getAIRecommendations(request);
     } catch (e, stackTrace) {
-      debugPrint(
-          '❌ BudgetReallocationService: Failed to get recommendations: $e');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
       final error = AppError.from(e, stackTrace);
       error.log();
       rethrow;
@@ -122,7 +119,7 @@ class BudgetReallocationService {
     String monthId,
     Budget currentBudget,
   ) async {
-    debugPrint('📊 Preparing analysis request for $monthId');
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
     // 1. Fetch user behavior profile
     final userProfile =
@@ -138,24 +135,22 @@ class BudgetReallocationService {
     final spendingAnalysis =
         await _analysisRepository.getLatestAnalysis(userId);
     if (spendingAnalysis == null) {
-      debugPrint(
-          '⚠️ No spending analysis found for user $userId. Using minimal context.');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
     } else {
-      debugPrint(
-          '✅ Found spending analysis from ${spendingAnalysis.metadata['analysis_timestamp']}');
-      debugPrint(
-          '📊 Summary length: ${spendingAnalysis.summary.length} characters');
-      debugPrint('📊 AI Model used: ${spendingAnalysis.metadata['ai_model']}');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
     }
 
     // 3. Fetch active financial goals
     final activeGoals = await _goalsRepository.getActiveGoals();
-    debugPrint('🎯 Found ${activeGoals.length} active financial goals');
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
     // 4. Fetch historical expenses for the last 10 days
     final allExpenses = await _expensesRepository.getExpenses();
     final monthParts = monthId.split('-');
-    final fromDate = DateTime(int.parse(monthParts[0]), int.parse(monthParts[1]));
+    final fromDate =
+        DateTime(int.parse(monthParts[0]), int.parse(monthParts[1]));
     final nextMonth = DateTime(fromDate.year, fromDate.month + 1);
     final now = DateTime.now();
     final toDate = now.isBefore(nextMonth) ? now : nextMonth;
@@ -163,13 +158,7 @@ class BudgetReallocationService {
         .where((e) => !e.date.isBefore(fromDate) && e.date.isBefore(toDate))
         .toList();
 
-    debugPrint(
-        '💰 Found ${recentExpenses.length} expenses for selected month');
-    if (recentExpenses.isNotEmpty) {
-      final totalAmount = recentExpenses.fold(0.0, (sum, e) => sum + e.amount);
-      debugPrint(
-          '💰 Total recent spending: ${totalAmount.toStringAsFixed(2)} ${currentBudget.currency}');
-    }
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
     // 5. Create the request model
     final request = BudgetReallocationRequest(
@@ -184,19 +173,18 @@ class BudgetReallocationService {
     );
 
     debugPrint('📊 Request prepared with:');
-    debugPrint('  - User profile: ${userProfile.userId}');
-    debugPrint(
-        '  - Budget total: ${currentBudget.total} ${currentBudget.currency}');
-    debugPrint('  - Recent expenses: ${recentExpenses.length}');
-    debugPrint('  - Goals: ${activeGoals.length}');
-    debugPrint('  - Analysis available: ${spendingAnalysis != null}');
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
     return request;
   }
 
   /// Create a minimal spending analysis object when none is available
   SpendingBehaviorAnalysisResult _createEmptySpendingAnalysis(String userId) {
-    debugPrint('🔄 Creating empty spending analysis for user $userId');
+    debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
     // Create a minimal metadata map directly
     final metadataMap = {
@@ -223,7 +211,7 @@ class BudgetReallocationService {
       debugPrint('🔄 Empty analysis created successfully');
       return result;
     } catch (e) {
-      debugPrint('❌ Failed to create empty analysis: $e');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
       // Fallback - this should not happen but provides safety
       throw ReallocationException(
         'Failed to create placeholder spending analysis: $e',
@@ -244,45 +232,29 @@ class BudgetReallocationService {
 
       debugPrint('🤖 Sending request to budget reallocation API...');
       debugPrint('🤖 Request contains:');
-      debugPrint(
-          '  - Analysis summary: ${request.spendingAnalysis.summary.length} chars');
-      debugPrint(
-          '  - Budget categories: ${request.currentBudget.categories.length}');
-      debugPrint('  - Recent expenses: ${request.recentExpenses.length}');
-      debugPrint('  - Goals: ${request.goals.length}');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
       final response = await _apiClient.analyzeBudgetReallocation(
         request: request,
       );
 
       debugPrint('🤖 API response received');
-      debugPrint('🤖 Response keys: ${response.keys.toList()}');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
 
       final result = BudgetReallocationResponse.fromJson(response);
 
-      debugPrint(
-          '🤖 Parsed ${result.suggestions.length} reallocation suggestions');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
       if (result.metadata != null) {
-        debugPrint('🤖 Analysis ID: ${result.metadata!.analysisId}');
-        debugPrint('🤖 Model version: ${result.metadata!.modelVersion}');
-      }
-
-      // Log suggestions summary
-      if (result.suggestions.isNotEmpty) {
-        final totalReallocation =
-            result.suggestions.fold(0.0, (sum, s) => sum + s.amount);
-        debugPrint(
-            '🤖 Total suggested reallocation: ${totalReallocation.toStringAsFixed(2)}');
-
-        for (final suggestion in result.suggestions) {
-          debugPrint(
-              '🤖 ${suggestion.fromCategory} → ${suggestion.toCategory}: ${suggestion.amount} (${suggestion.criticality})');
-        }
+        debugPrint('budget_reallocation_service: Diagnostic output redacted');
+        debugPrint('budget_reallocation_service: Diagnostic output redacted');
       }
 
       return result;
     } catch (e) {
-      debugPrint('❌ Failed to get AI recommendations: $e');
+      debugPrint('budget_reallocation_service: Diagnostic output redacted');
       throw ReallocationException(
         'AI analysis failed: $e',
         code: 'AI_ANALYSIS_FAILED',

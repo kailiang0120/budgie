@@ -4,32 +4,22 @@ import 'package:flutter/foundation.dart';
 
 import '../budget/refresh_budget_usecase.dart';
 import '../../../data/infrastructure/errors/app_error.dart';
-import '../../../data/infrastructure/network/connectivity_service.dart';
-import '../../../data/infrastructure/services/settings_service.dart';
 
 /// Use case for updating an existing expense
 class UpdateExpenseUseCase {
   final ExpensesRepository _expensesRepository;
   final RefreshBudgetUseCase _refreshBudgetUseCase;
-  // ignore: unused_field
-  final ConnectivityService _connectivityService;
-  // ignore: unused_field
-  final SettingsService _settingsService;
 
   UpdateExpenseUseCase({
     required ExpensesRepository expensesRepository,
     required RefreshBudgetUseCase refreshBudgetUseCase,
-    required ConnectivityService connectivityService,
-    required SettingsService settingsService,
   })  : _expensesRepository = expensesRepository,
-        _refreshBudgetUseCase = refreshBudgetUseCase,
-        _connectivityService = connectivityService,
-        _settingsService = settingsService;
+        _refreshBudgetUseCase = refreshBudgetUseCase;
 
   /// Execute the update expense use case
   Future<void> execute(Expense expense) async {
     try {
-      debugPrint('Updating expense: ${expense.id}');
+      debugPrint('UpdateExpenseUseCase: Updating expense');
 
       // Update expense in repository
       await _expensesRepository.updateExpense(expense);
@@ -38,7 +28,8 @@ class UpdateExpenseUseCase {
       await _updateBudgetAfterExpenseChange(expense);
     } catch (e, stackTrace) {
       final appError = AppError.from(e, stackTrace);
-      debugPrint('Error updating expense: ${appError.message}');
+      appError.log();
+      debugPrint('update_expense_usecase: Diagnostic output redacted');
       rethrow;
     }
   }
@@ -53,8 +44,8 @@ class UpdateExpenseUseCase {
 
       // Refresh budget for the month
       await _refreshBudgetUseCase.execute(monthId);
-    } catch (e) {
-      debugPrint('Error updating budget after expense change: $e');
+    } catch (_) {
+      debugPrint('update_expense_usecase: Diagnostic output redacted');
       // Don't rethrow - this is a secondary operation
     }
   }

@@ -48,8 +48,8 @@ class CalculateBudgetRemainingUseCase {
     final result = <Expense>[];
 
     if (kDebugMode) {
-      print(
-          'Converting ${expenses.length} expenses to budget currency: $budgetCurrency');
+      debugPrint(
+          'calculate_budget_remaining_usecase: Diagnostic output redacted');
     }
     int convertedCount = 0;
 
@@ -77,7 +77,8 @@ class CalculateBudgetRemainingUseCase {
 
     if (convertedCount > 3) {
       if (kDebugMode) {
-        print('Converted $convertedCount expenses to $budgetCurrency');
+        debugPrint(
+            'calculate_budget_remaining_usecase: Diagnostic output redacted');
       }
     }
 

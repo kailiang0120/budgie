@@ -1,25 +1,14 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'permission_handler_service.dart';
 import 'notification_listener_service.dart';
-import '../../../domain/services/expense_extraction_service.dart';
-import '../../../di/injection_container.dart' as di;
+import '../storage/settings_storage.dart';
 
 /// Service responsible for managing all app settings and preferences
 /// Acts as the single source of truth for user settings
 class SettingsService extends ChangeNotifier {
-  static SettingsService? _instance;
   bool _hasLoadedPersistedSettings = false;
   bool _hasCompletedInitialization = false;
-
-  // Keys for shared preferences
-  final String _themeKey = 'app_theme';
-  final String _allowNotificationKey = 'allow_notification';
-  final String _autoBudgetKey = 'auto_budget';
-
-  final String _currencyKey = 'user_currency';
-  final String _biometricEnabledKey = 'biometric_enabled';
 
   // Settings values
   late String _theme;
@@ -29,9 +18,10 @@ class SettingsService extends ChangeNotifier {
   late bool _biometricEnabled;
 
   // Services
-  PermissionHandlerService? _permissionHandler;
-  NotificationListenerService? _notificationListenerService;
-  SharedPreferences? _prefs;
+  final SettingsStorage _storage;
+  final PermissionHandlerService _permissionHandler;
+  final NotificationListenerService _notificationListenerService;
+  final Future<void> Function() _initializeExpenseExtraction;
 
   // Getters
   String get theme => _theme;
@@ -40,20 +30,21 @@ class SettingsService extends ChangeNotifier {
   String get currency => _currency;
   bool get biometricEnabled => _biometricEnabled;
 
-  SettingsService() {
-    _instance = this;
+  SettingsService({
+    required SettingsStorage storage,
+    required PermissionHandlerService permissionHandler,
+    required NotificationListenerService notificationListenerService,
+    required Future<void> Function() initializeExpenseExtraction,
+  })  : _storage = storage,
+        _permissionHandler = permissionHandler,
+        _notificationListenerService = notificationListenerService,
+        _initializeExpenseExtraction = initializeExpenseExtraction {
     _theme = 'light';
     _allowNotification = false;
     _autoBudget = false;
     _currency = 'MYR';
     _biometricEnabled = false;
   }
-
-  static SettingsService? get instance => _instance;
-
-  /// Static getter for allowNotification for global access
-  static bool get notificationsEnabled =>
-      _instance?._allowNotification ?? false;
 
   Map<String, dynamic> get currentSettings => {
         'currency': _currency,
@@ -65,17 +56,6 @@ class SettingsService extends ChangeNotifier {
         },
       };
 
-  Future<SharedPreferences> _getPrefs() async {
-    final cached = _prefs;
-    if (cached != null) {
-      return cached;
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    _prefs = prefs;
-    return prefs;
-  }
-
   Future<void> loadPersistedSettings() async {
     if (_hasLoadedPersistedSettings) {
       return;
@@ -85,18 +65,15 @@ class SettingsService extends ChangeNotifier {
       await _loadSettings();
       _hasLoadedPersistedSettings = true;
       notifyListeners();
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error loading persisted settings: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
     }
   }
 
-  Future<void> initialize({PermissionHandlerService? permissionHandler}) async {
+  Future<void> initialize() async {
     if (_hasCompletedInitialization) {
-      if (permissionHandler != null && _permissionHandler == null) {
-        _permissionHandler = permissionHandler;
-      }
       return;
     }
 
@@ -107,22 +84,17 @@ class SettingsService extends ChangeNotifier {
         debugPrint('🔧 SettingsService: Initializing settings');
       }
 
-      if (permissionHandler != null) {
-        _permissionHandler = permissionHandler;
-        await permissionHandler.initialize(this);
-      }
+      await _permissionHandler.initialize();
 
       try {
-        _notificationListenerService = NotificationListenerService();
-        await _notificationListenerService!.initialize();
+        await _notificationListenerService.initialize(settingsService: this);
         if (kDebugMode) {
           debugPrint(
               '🔧 SettingsService: NotificationListenerService initialized');
         }
-      } catch (e) {
+      } catch (_) {
         if (kDebugMode) {
-          debugPrint(
-              '🔧 SettingsService: Error initializing NotificationListenerService: $e');
+          debugPrint('SettingsService: Diagnostic output redacted');
         }
       }
 
@@ -145,9 +117,9 @@ class SettingsService extends ChangeNotifier {
         debugPrint('🔧 SettingsService: Initialization completed');
       }
       _hasCompletedInitialization = true;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error initializing settings: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
       notifyListeners();
     }
@@ -155,38 +127,36 @@ class SettingsService extends ChangeNotifier {
 
   Future<void> _loadSettings() async {
     try {
-      final prefs = await _getPrefs();
-      _theme = prefs.getString(_themeKey) ?? 'light';
-      _allowNotification = prefs.getBool(_allowNotificationKey) ?? false;
-      _autoBudget = prefs.getBool(_autoBudgetKey) ?? false;
-      _currency = prefs.getString(_currencyKey) ?? 'MYR';
-      _biometricEnabled = prefs.getBool(_biometricEnabledKey) ?? false;
+      final persisted = await _storage.loadAll();
+      _theme = persisted['theme'] as String;
+      _allowNotification = persisted['allowNotification'] as bool;
+      _autoBudget = persisted['autoBudget'] as bool;
+      _currency = persisted['currency'] as String;
+      _biometricEnabled = persisted['biometricEnabled'] as bool;
 
       if (kDebugMode) {
-        debugPrint(
-            'Settings loaded');
+        debugPrint('Settings loaded');
       }
       _hasLoadedPersistedSettings = true;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error loading settings: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
     }
   }
 
   Future<void> resetToDefaults() async {
     try {
-      final prefs = await _getPrefs();
-      await prefs.clear();
+      await _storage.clearAll();
       _hasLoadedPersistedSettings = false;
       await loadPersistedSettings();
       notifyListeners();
       if (kDebugMode) {
         debugPrint('🔧 SettingsService: Settings reset to defaults');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('Error resetting settings: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
     }
   }
@@ -195,16 +165,14 @@ class SettingsService extends ChangeNotifier {
     final oldCurrency = _currency;
     try {
       _currency = newCurrency;
-      final prefs = await _getPrefs();
-      await prefs.setString(_currencyKey, newCurrency);
+      await _storage.saveCurrency(newCurrency);
       if (kDebugMode) {
-        debugPrint(
-            '🔧 SettingsService: Currency updated from $oldCurrency to $newCurrency');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
       notifyListeners();
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error updating currency: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
       _currency = oldCurrency;
       rethrow;
@@ -214,15 +182,14 @@ class SettingsService extends ChangeNotifier {
   Future<void> updateTheme(String newTheme) async {
     try {
       _theme = newTheme;
-      final prefs = await _getPrefs();
-      await prefs.setString(_themeKey, newTheme);
+      await _storage.saveTheme(newTheme);
       notifyListeners();
       if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Theme updated to: $newTheme');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error updating theme: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
     }
   }
@@ -230,13 +197,12 @@ class SettingsService extends ChangeNotifier {
   Future<bool> updateNotificationSetting(bool enabled) async {
     try {
       if (kDebugMode) {
-        debugPrint(
-            '🔧 SettingsService: Updating notification setting to: $enabled');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
 
       // Check permissions if enabling
-      if (enabled && _permissionHandler != null) {
-        final hasPermissions = await _permissionHandler!
+      if (enabled) {
+        final hasPermissions = await _permissionHandler
             .hasPermissionsForFeature(PermissionFeature.notifications);
         if (!hasPermissions) {
           if (kDebugMode) {
@@ -251,8 +217,7 @@ class SettingsService extends ChangeNotifier {
 
       // Update the setting
       _allowNotification = enabled;
-      final prefs = await _getPrefs();
-      await prefs.setBool(_allowNotificationKey, enabled);
+      await _storage.saveNotificationEnabled(enabled);
 
       // Manage notification listener based on setting
       if (enabled && !previousValue) {
@@ -273,22 +238,19 @@ class SettingsService extends ChangeNotifier {
               '🔧 SettingsService: Notification already enabled - ensuring listener is running...');
         }
         // Ensure listener is running if it should be
-        if (_notificationListenerService != null &&
-            !_notificationListenerService!.isListening) {
+        if (!_notificationListenerService.isListening) {
           await _startNotificationListener();
         }
       }
 
       notifyListeners();
       if (kDebugMode) {
-        debugPrint(
-            '🔧 SettingsService: Notification setting updated to: $enabled');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
       return true;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '🔧 SettingsService: Error updating notification setting: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
       return false;
     }
@@ -297,17 +259,14 @@ class SettingsService extends ChangeNotifier {
   Future<void> updateAutoBudgetSetting(bool enabled) async {
     try {
       _autoBudget = enabled;
-      final prefs = await _getPrefs();
-      await prefs.setBool(_autoBudgetKey, enabled);
+      await _storage.saveAutoBudget(enabled);
       notifyListeners();
       if (kDebugMode) {
-        debugPrint(
-            '🔧 SettingsService: Auto budget setting updated to: $enabled');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '🔧 SettingsService: Error updating auto budget setting: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
     }
   }
@@ -315,16 +274,14 @@ class SettingsService extends ChangeNotifier {
   Future<void> updateBiometricSetting(bool enabled) async {
     try {
       _biometricEnabled = enabled;
-      final prefs = await _getPrefs();
-      await prefs.setBool(_biometricEnabledKey, enabled);
+      await _storage.saveBiometricEnabled(enabled);
       notifyListeners();
       if (kDebugMode) {
-        debugPrint(
-            '🔧 SettingsService: Biometric setting updated to: $enabled');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error updating biometric setting: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
     }
   }
@@ -333,75 +290,48 @@ class SettingsService extends ChangeNotifier {
     try {
       // First, verify that we have the necessary permissions before proceeding.
       // This is the correct place to check, right before execution.
-      if (_permissionHandler != null) {
-        final hasPermissions = await _permissionHandler!
-            .hasPermissionsForFeature(PermissionFeature.notifications);
-        if (!hasPermissions) {
-          if (kDebugMode) {
-            debugPrint(
-                '❌ SettingsService: Cannot start listener, required permissions are missing. The user setting remains ON.');
-          }
-          return; // Abort starting the listener
-        }
-      }
-
-      if (_notificationListenerService == null) {
+      final hasPermissions = await _permissionHandler
+          .hasPermissionsForFeature(PermissionFeature.notifications);
+      if (!hasPermissions) {
         if (kDebugMode) {
           debugPrint(
-              '🔧 SettingsService: Creating notification listener service...');
+              '❌ SettingsService: Cannot start listener, required permissions are missing. The user setting remains ON.');
         }
-        _notificationListenerService = NotificationListenerService();
-        await _notificationListenerService!.initialize();
+        return; // Abort starting the listener
       }
 
+      await _notificationListenerService.initialize(settingsService: this);
+
       // Proactively check for "run in background" permission
-      if (_permissionHandler != null) {
-        final hasIgnoreBatteryPermission =
-            await _permissionHandler!.hasIgnoreBatteryOptimizationsPermission();
-        if (!hasIgnoreBatteryPermission) {
-          if (kDebugMode) {
-            debugPrint(
-                '🔧 SettingsService: Missing "run in background" permission, requesting...');
-          }
-          await _permissionHandler!
-              .requestIgnoreBatteryOptimizationsPermission();
+      final hasIgnoreBatteryPermission =
+          await _permissionHandler.hasIgnoreBatteryOptimizationsPermission();
+      if (!hasIgnoreBatteryPermission) {
+        if (kDebugMode) {
+          debugPrint(
+              '🔧 SettingsService: Missing "run in background" permission, requesting...');
         }
+        await _permissionHandler.requestIgnoreBatteryOptimizationsPermission();
       }
 
       if (kDebugMode) {
         debugPrint('🔧 SettingsService: Starting notification listener...');
       }
 
-      // Ensure expense extraction service is ready
       try {
-        final extractionService = di.sl<ExpenseExtractionDomainService>();
-        if (!extractionService.isInitialized) {
-          if (kDebugMode) {
-            debugPrint(
-                '🔧 SettingsService: Initializing expense extraction service...');
-          }
-          await extractionService.initialize();
-          if (kDebugMode) {
-            debugPrint(
-                '✅ SettingsService: Expense extraction service initialized');
-          }
-        } else {
-          if (kDebugMode) {
-            debugPrint(
-                '✅ SettingsService: Expense extraction service already initialized');
-          }
-        }
-      } catch (e) {
+        await _initializeExpenseExtraction();
         if (kDebugMode) {
-          debugPrint(
-              '⚠️ SettingsService: Failed to initialize expense extraction service: $e');
+          debugPrint('SettingsService: Expense extraction service ready');
+        }
+      } catch (_) {
+        if (kDebugMode) {
+          debugPrint('SettingsService: Expense extraction service unavailable');
         }
       }
 
       // Set up notification callback
-      _notificationListenerService!
-          .setNotificationCallback((title, content, packageName, timestamp, eventId) {
-        _notificationListenerService!.processNotificationWithHybridDetection(
+      _notificationListenerService.setNotificationCallback(
+          (title, content, packageName, timestamp, eventId) {
+        _notificationListenerService.processNotificationWithHybridDetection(
           title: title,
           content: content,
           packageName: packageName,
@@ -414,26 +344,23 @@ class SettingsService extends ChangeNotifier {
       bool started = false;
       for (int attempt = 1; attempt <= 3; attempt++) {
         try {
-          started = await _notificationListenerService!.startListening();
+          started = await _notificationListenerService.startListening();
           if (started) {
             if (kDebugMode) {
-              debugPrint(
-                  '✅ SettingsService: Notification listener started successfully on attempt $attempt');
+              debugPrint('SettingsService: Diagnostic output redacted');
             }
             break;
           } else {
             if (kDebugMode) {
-              debugPrint(
-                  '⚠️ SettingsService: Failed to start listener on attempt $attempt');
+              debugPrint('SettingsService: Diagnostic output redacted');
             }
             if (attempt < 3) {
               await Future.delayed(Duration(milliseconds: 500 * attempt));
             }
           }
-        } catch (e) {
+        } catch (_) {
           if (kDebugMode) {
-            debugPrint(
-                '❌ SettingsService: Error starting listener on attempt $attempt: $e');
+            debugPrint('SettingsService: Diagnostic output redacted');
           }
           if (attempt < 3) {
             await Future.delayed(Duration(milliseconds: 500 * attempt));
@@ -447,18 +374,15 @@ class SettingsService extends ChangeNotifier {
               '❌ SettingsService: Failed to start notification listener after all attempts');
         }
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ SettingsService: Error starting notification listener: $e');
+        debugPrint('SettingsService: Error starting notification listener');
       }
     }
   }
 
   Future<void> _stopNotificationListener() async {
     try {
-      if (_notificationListenerService == null) return;
-
       if (kDebugMode) {
         debugPrint('🔧 SettingsService: Stopping notification listener...');
       }
@@ -467,17 +391,15 @@ class SettingsService extends ChangeNotifier {
       bool stopped = false;
       for (int attempt = 1; attempt <= 3; attempt++) {
         try {
-          await _notificationListenerService!.stopListening();
+          await _notificationListenerService.stopListening();
           stopped = true;
           if (kDebugMode) {
-            debugPrint(
-                '✅ SettingsService: Notification listener stopped successfully on attempt $attempt');
+            debugPrint('SettingsService: Diagnostic output redacted');
           }
           break;
-        } catch (e) {
+        } catch (_) {
           if (kDebugMode) {
-            debugPrint(
-                '❌ SettingsService: Error stopping listener on attempt $attempt: $e');
+            debugPrint('SettingsService: Diagnostic output redacted');
           }
           if (attempt < 3) {
             await Future.delayed(Duration(milliseconds: 200 * attempt));
@@ -491,10 +413,9 @@ class SettingsService extends ChangeNotifier {
               '❌ SettingsService: Failed to stop notification listener after all attempts');
         }
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ SettingsService: Error stopping notification listener: $e');
+        debugPrint('SettingsService: Error stopping notification listener');
       }
     }
   }
@@ -528,10 +449,16 @@ class SettingsService extends ChangeNotifier {
       }
 
       notifyListeners();
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('❌ SettingsService: Error during on-resume sync: $e');
+        debugPrint('SettingsService: Diagnostic output redacted');
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _notificationListenerService.dispose();
+    super.dispose();
   }
 }

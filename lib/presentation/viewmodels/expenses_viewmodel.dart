@@ -13,7 +13,7 @@ import '../../domain/usecase/expense/load_expenses_usecase.dart';
 import '../../domain/usecase/expense/filter_expenses_usecase.dart';
 import '../../domain/usecase/expense/calculate_expense_totals_usecase.dart';
 import '../utils/performance_utils.dart';
-import '../widgets/date_picker_button.dart';
+import '../shared/models/date_filter_mode.dart';
 import 'dart:async';
 
 /// Filter modes for expenses (import from date_picker_button)
@@ -143,8 +143,7 @@ class ExpensesViewModel extends ChangeNotifier
     for (int attempt = 0; attempt < maxRetries; attempt++) {
       try {
         if (kDebugMode) {
-          debugPrint(
-              '🔄 ExpensesViewModel: Loading expenses attempt ${attempt + 1}/$maxRetries');
+          debugPrint('expenses_viewmodel: Diagnostic output redacted');
         }
 
         final localExpenses = await _expensesRepository.getExpenses();
@@ -162,13 +161,12 @@ class ExpensesViewModel extends ChangeNotifier
         notifyListenersThrottled('expenses_loaded');
 
         if (kDebugMode) {
-          debugPrint(
-              '✅ ExpensesViewModel: Successfully loaded ${_expenses.length} expenses');
+          debugPrint('expenses_viewmodel: Diagnostic output redacted');
         }
         return;
       } catch (e, stackTrace) {
         if (kDebugMode) {
-          debugPrint('⚠️ ExpensesViewModel: Attempt ${attempt + 1} failed: $e');
+          debugPrint('expenses_viewmodel: Diagnostic output redacted');
         }
 
         if (attempt >= maxRetries - 1) {
@@ -178,8 +176,7 @@ class ExpensesViewModel extends ChangeNotifier
 
         final delay = Duration(milliseconds: 500 * (attempt + 1));
         if (kDebugMode) {
-          debugPrint(
-              '🔄 ExpensesViewModel: Retrying in ${delay.inMilliseconds}ms...');
+          debugPrint('expenses_viewmodel: Diagnostic output redacted');
         }
         await Future.delayed(delay);
       }
@@ -239,7 +236,7 @@ class ExpensesViewModel extends ChangeNotifier
       notifyListenersThrottled('month_filter_changed');
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('Error setting selected month: $e');
+        debugPrint('expenses_viewmodel: Diagnostic output redacted');
       }
     }
   }
@@ -389,31 +386,31 @@ class ExpensesViewModel extends ChangeNotifier
       DateTime selectedMonth) async {
     final Map<int, double> dailyTotals = {};
 
-      // Get the number of days in the selected month
-      final daysInMonth =
-          DateTime(selectedMonth.year, selectedMonth.month + 1, 0).day;
+    // Get the number of days in the selected month
+    final daysInMonth =
+        DateTime(selectedMonth.year, selectedMonth.month + 1, 0).day;
 
-      // Initialize all days with 0
-      for (int day = 1; day <= daysInMonth; day++) {
-        dailyTotals[day] = 0.0;
-      }
+    // Initialize all days with 0
+    for (int day = 1; day <= daysInMonth; day++) {
+      dailyTotals[day] = 0.0;
+    }
 
-      // Filter expenses for the selected month
-      final monthExpenses =
-          _filterExpensesUseCase.filterByMonth(_expenses, selectedMonth);
+    // Filter expenses for the selected month
+    final monthExpenses =
+        _filterExpensesUseCase.filterByMonth(_expenses, selectedMonth);
 
-      // Group expenses by day and calculate totals
-      for (final expense in monthExpenses) {
-        final day = expense.date.day;
+    // Group expenses by day and calculate totals
+    for (final expense in monthExpenses) {
+      final day = expense.date.day;
 
-        // Convert currency if needed
-        final convertedAmount = expense.currency == currentCurrency
-            ? expense.amount
-            : await _currencyConversionService.convertCurrency(
-                expense.amount, expense.currency, currentCurrency);
+      // Convert currency if needed
+      final convertedAmount = expense.currency == currentCurrency
+          ? expense.amount
+          : await _currencyConversionService.convertCurrency(
+              expense.amount, expense.currency, currentCurrency);
 
-        dailyTotals[day] = (dailyTotals[day] ?? 0.0) + convertedAmount;
-      }
+      dailyTotals[day] = (dailyTotals[day] ?? 0.0) + convertedAmount;
+    }
 
     return dailyTotals;
   }
@@ -422,27 +419,27 @@ class ExpensesViewModel extends ChangeNotifier
   Future<Map<int, double>> calculateYearlySpendingPattern(int year) async {
     final Map<int, double> monthlyTotals = {};
 
-      // Initialize all months with 0
-      for (int month = 1; month <= 12; month++) {
-        monthlyTotals[month] = 0.0;
-      }
+    // Initialize all months with 0
+    for (int month = 1; month <= 12; month++) {
+      monthlyTotals[month] = 0.0;
+    }
 
-      // Filter expenses for the selected year
-      final yearExpenses =
-          _expenses.where((expense) => expense.date.year == year).toList();
+    // Filter expenses for the selected year
+    final yearExpenses =
+        _expenses.where((expense) => expense.date.year == year).toList();
 
-      // Group expenses by month and calculate totals
-      for (final expense in yearExpenses) {
-        final month = expense.date.month;
+    // Group expenses by month and calculate totals
+    for (final expense in yearExpenses) {
+      final month = expense.date.month;
 
-        // Convert currency if needed
-        final convertedAmount = expense.currency == currentCurrency
-            ? expense.amount
-            : await _currencyConversionService.convertCurrency(
-                expense.amount, expense.currency, currentCurrency);
+      // Convert currency if needed
+      final convertedAmount = expense.currency == currentCurrency
+          ? expense.amount
+          : await _currencyConversionService.convertCurrency(
+              expense.amount, expense.currency, currentCurrency);
 
-        monthlyTotals[month] = (monthlyTotals[month] ?? 0.0) + convertedAmount;
-      }
+      monthlyTotals[month] = (monthlyTotals[month] ?? 0.0) + convertedAmount;
+    }
 
     return monthlyTotals;
   }
@@ -486,7 +483,7 @@ class ExpensesViewModel extends ChangeNotifier
       notifyListenersThrottled('filter_mode_changed');
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('Error setting filter mode: $e');
+        debugPrint('expenses_viewmodel: Diagnostic output redacted');
       }
     }
   }
@@ -553,12 +550,11 @@ class ExpensesViewModel extends ChangeNotifier
       }
 
       if (kDebugMode) {
-        debugPrint(
-            'ExpensesViewModel: Data refreshed successfully, ${_expenses.length} expenses loaded');
+        debugPrint('expenses_viewmodel: Diagnostic output redacted');
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('ExpensesViewModel: Error refreshing data: $e');
+        debugPrint('expenses_viewmodel: Diagnostic output redacted');
       }
     } finally {
       _isLoading = false;

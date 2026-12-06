@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../di/injection_container.dart' as di;
 import '../../../domain/services/expense_extraction_service.dart';
 import '../../models/expense_detection_models.dart';
 import '../network/connectivity_service.dart';
@@ -8,20 +7,19 @@ import 'budgie_api_client.dart';
 
 /// Filters likely payment notifications locally; the API validates expenses.
 class ExpenseExtractionServiceImpl implements ExpenseExtractionService {
-  static final ExpenseExtractionServiceImpl _instance =
-      ExpenseExtractionServiceImpl._internal();
-  factory ExpenseExtractionServiceImpl() => _instance;
-  ExpenseExtractionServiceImpl._internal();
+  ExpenseExtractionServiceImpl(
+      {required BudgieApiClient apiClient,
+      required ConnectivityService connectivityService})
+      : _apiClient = apiClient,
+        _connectivityService = connectivityService;
 
-  BudgieApiClient? _apiClient;
-  ConnectivityService? _connectivityService;
+  final BudgieApiClient _apiClient;
+  final ConnectivityService _connectivityService;
   bool _isInitialized = false;
 
   Future<void> _ensureInitialized() async {
     if (_isInitialized) return;
-    _apiClient = di.sl<BudgieApiClient>();
-    _connectivityService = di.sl<ConnectivityService>();
-    await _apiClient!.initialize();
+    await _apiClient.initialize();
     _isInitialized = true;
   }
 
@@ -29,7 +27,7 @@ class ExpenseExtractionServiceImpl implements ExpenseExtractionService {
   Future<bool> isHealthy() async {
     try {
       await _ensureInitialized();
-      final health = await _apiClient!.checkServicesHealth();
+      final health = await _apiClient.checkServicesHealth();
       return health['expense_detection'] == true;
     } catch (_) {
       return false;
@@ -66,8 +64,7 @@ class ExpenseExtractionServiceImpl implements ExpenseExtractionService {
     try {
       if (title.trim().isEmpty && content.trim().isEmpty) return null;
       await _ensureInitialized();
-      if (_connectivityService != null &&
-          !await _connectivityService!.isConnected) {
+      if (!await _connectivityService.isConnected) {
         return null;
       }
       final request = NotificationApiRequest(
@@ -77,13 +74,14 @@ class ExpenseExtractionServiceImpl implements ExpenseExtractionService {
         source: source,
         packageName: packageName,
       );
-      final response = await _apiClient!.extractExpenseFromNotification(
+      final response = await _apiClient.extractExpenseFromNotification(
         request: request,
       );
       if (response['success'] != true) return null;
       final extractionData = response['extraction_result'] is Map
           ? Map<String, dynamic>.from(response['extraction_result'] as Map)
-          : Map<String, dynamic>.from(response)..remove('success');
+          : Map<String, dynamic>.from(response)
+        ..remove('success');
       return ExpenseExtractionResult.fromJson(extractionData);
     } catch (error) {
       debugPrint('Expense extraction request failed: $error');
@@ -92,8 +90,6 @@ class ExpenseExtractionServiceImpl implements ExpenseExtractionService {
   }
 
   void dispose() {
-    _apiClient = null;
-    _connectivityService = null;
     _isInitialized = false;
   }
 }

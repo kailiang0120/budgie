@@ -24,16 +24,15 @@ class LoadBudgetUseCase {
       final loadedBudget = await _budgetRepository.getBudget(monthId);
 
       if (loadedBudget != null) {
-        // Log the currency for debugging
-        debugPrint('Budget loaded with currency: ${loadedBudget.currency}, '
-            'App preferred currency: ${_settingsService.currency}');
+        debugPrint('LoadBudgetUseCase: Budget loaded');
 
         // Check if currency conversion is needed
         if (checkCurrency &&
             loadedBudget.currency != _settingsService.currency) {
           // Trigger currency conversion use case
           final convertUseCase = di.sl<ConvertBudgetCurrencyUseCase>();
-          return await convertUseCase.execute(monthId, _settingsService.currency);
+          return await convertUseCase.execute(
+              monthId, _settingsService.currency);
         }
       }
 

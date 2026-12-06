@@ -71,7 +71,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('Error loading previous analysis: $e');
+        debugPrint('AIAnalysisDialog: Error loading previous analysis');
       }
       // Don't show error for loading previous analysis, just continue without it
       if (mounted) {
@@ -105,7 +105,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
       });
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('Error starting analysis: $e');
+        debugPrint('AIAnalysisDialog: Error starting analysis');
       }
       if (mounted) {
         setState(() {
@@ -128,10 +128,10 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           maxHeight: MediaQuery.of(context).size.height * 0.9,
           minHeight: MediaQuery.of(context).size.height * 0.6,
         ),
-  decoration: BoxDecoration(
-    color: (DialogTheme.of(context).backgroundColor ??
-      Theme.of(context).colorScheme.surface)
-        .withValues(alpha: 1),
+        decoration: BoxDecoration(
+          color: (DialogTheme.of(context).backgroundColor ??
+                  Theme.of(context).colorScheme.surface)
+              .withValues(alpha: 1),
           borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
         ),
         child: Column(
@@ -1633,7 +1633,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('Error applying budget suggestions: $e');
+        debugPrint('AIAnalysisDialog: Error applying budget suggestions');
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

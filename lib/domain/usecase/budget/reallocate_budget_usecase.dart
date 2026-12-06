@@ -82,9 +82,8 @@ class ReallocateBudgetUseCase {
     List<ReallocationSuggestion> suggestions,
   ) async {
     try {
-      debugPrint(
-          '🔧 ReallocateBudgetUseCase: Starting reallocation for $monthId');
-      debugPrint('🔧 Processing ${suggestions.length} suggestions');
+      debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
+      debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
 
       // Get current budget
       final currentBudget = await _budgetRepository.getBudget(monthId);
@@ -115,15 +114,13 @@ class ReallocateBudgetUseCase {
 
       debugPrint(
           '✅ ReallocateBudgetUseCase: Reallocation completed successfully');
-      debugPrint(
-          '🔧 New budget total: ${updatedBudget.total} ${updatedBudget.currency}');
-      debugPrint(
-          '🔧 New saving amount: ${updatedBudget.saving} ${updatedBudget.currency}');
+      debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
+      debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
 
       return updatedBudget;
     } catch (e, stackTrace) {
       final error = AppError.from(e, stackTrace);
-      debugPrint('❌ ReallocateBudgetUseCase: Error: ${error.message}');
+      debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
       error.log();
       rethrow;
     }
@@ -135,22 +132,22 @@ class ReallocateBudgetUseCase {
     List<ReallocationSuggestion> suggestions,
   ) {
     debugPrint('🔧 Applying reallocation suggestions...');
-    debugPrint('🔧 Total suggestions received: ${suggestions.length}');
+    debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
 
     // Filter to only process High priority suggestions
     final highPrioritySuggestions = suggestions
         .where((suggestion) => suggestion.criticality.toLowerCase() == 'high')
         .toList();
 
-    debugPrint(
-        '🔧 High priority suggestions: ${highPrioritySuggestions.length}');
+    debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
 
     if (highPrioritySuggestions.isEmpty) {
       debugPrint('🔧 No high priority suggestions to apply');
       return currentBudget;
     }
 
-    final newCategories = Map<String, CategoryBudget>.from(currentBudget.categories);
+    final newCategories =
+        Map<String, CategoryBudget>.from(currentBudget.categories);
     var savings = currentBudget.saving;
     var totalReallocated = 0.0;
 
@@ -159,19 +156,18 @@ class ReallocateBudgetUseCase {
       final toCategory = suggestion.toCategory;
       final amount = suggestion.amount;
 
-      debugPrint(
-          '🔧 Processing: $fromCategory → $toCategory: ${amount.toStringAsFixed(2)}');
+      debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
 
       if (!amount.isFinite || amount <= 0) {
-        throw ReallocationException('Transfer amount must be finite and positive');
+        throw ReallocationException(
+            'Transfer amount must be finite and positive');
       }
 
       // Normalize category names for matching
       final normalizedToCategory = _normalizeCategoryName(toCategory);
       final normalizedFromCategory = _normalizeCategoryName(fromCategory);
 
-      debugPrint(
-          '🔧 Normalized: $normalizedFromCategory → $normalizedToCategory');
+      debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
 
       if (normalizedFromCategory == normalizedToCategory) {
         throw ReallocationException('Transfer source and target must differ');
@@ -193,8 +189,7 @@ class ReallocateBudgetUseCase {
 
           // Validate: Don't exceed available amount in category
           if (fromCat.left < amount) {
-            debugPrint(
-                '⚠️ Transfer amount ${amount.toStringAsFixed(2)} exceeds available ${fromCat.left.toStringAsFixed(2)} in $fromCategory. Skipping.');
+            debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
             continue;
           }
 
@@ -208,10 +203,9 @@ class ReallocateBudgetUseCase {
 
           totalReallocated += amount;
           savings += amount;
-          debugPrint(
-              '💰 Reduced $fromCategory budget by ${amount.toStringAsFixed(2)} (moved to saving)');
+          debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
         } else {
-          debugPrint('⚠️ Category $fromCategory not found in budget');
+          debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
         }
       } else if (fromIsSavings) {
         // Transfer from saving to category (increase category budget allocation)
@@ -220,8 +214,7 @@ class ReallocateBudgetUseCase {
         if (toCategoryKey != null) {
           // Validate: Don't exceed available savings
           if (savings < amount) {
-            debugPrint(
-                '⚠️ Transfer amount ${amount.toStringAsFixed(2)} exceeds available savings ${savings.toStringAsFixed(2)}. Skipping.');
+            debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
             continue;
           }
 
@@ -234,10 +227,9 @@ class ReallocateBudgetUseCase {
 
           totalReallocated += amount;
           savings -= amount;
-          debugPrint(
-              '💰 Increased $toCategory budget by ${amount.toStringAsFixed(2)} (from saving)');
+          debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
         } else {
-          debugPrint('⚠️ Category $toCategory not found in budget');
+          debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
         }
       } else {
         // Transfer between categories
@@ -250,8 +242,7 @@ class ReallocateBudgetUseCase {
 
           // Validate: Don't exceed available amount in source category
           if (fromCat.left < amount) {
-            debugPrint(
-                '⚠️ Transfer amount ${amount.toStringAsFixed(2)} exceeds available ${fromCat.left.toStringAsFixed(2)} in $fromCategory. Skipping.');
+            debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
             continue;
           }
 
@@ -269,13 +260,10 @@ class ReallocateBudgetUseCase {
           );
 
           totalReallocated += actualTransferAmount;
-          debugPrint(
-              '💸 Transferred ${actualTransferAmount.toStringAsFixed(2)} from $fromCategory to $toCategory');
+          debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
         } else {
-          debugPrint(
-              '⚠️ One or both categories not found: $fromCategory ($fromCategoryKey), $toCategory ($toCategoryKey)');
-          debugPrint(
-              '🔧 Available categories: ${newCategories.keys.join(', ')}');
+          debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
+          debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
         }
       }
     }
@@ -285,7 +273,7 @@ class ReallocateBudgetUseCase {
       return currentBudget;
     }
 
-    debugPrint('🔧 Total reallocated: ${totalReallocated.toStringAsFixed(2)}');
+    debugPrint('reallocate_budget_usecase: Diagnostic output redacted');
 
     return currentBudget.copyWith(
       categories: newCategories,
@@ -294,7 +282,10 @@ class ReallocateBudgetUseCase {
   }
 
   bool _isSavings(String? category) => const {
-        'saving', 'savings', 'emergency fund', 'house down payment',
+        'saving',
+        'savings',
+        'emergency fund',
+        'house down payment',
       }.contains(category);
 
   /// Get expenses for a specific month

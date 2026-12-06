@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'page_transition.dart';
-import '../constants/routes.dart';
+import '../../core/constants/routes.dart';
 
 import '../../presentation/screens/home_screen.dart';
 import '../../presentation/screens/setting_screen.dart';
@@ -135,12 +135,10 @@ class NavigationHelper {
       final existingProfile =
           await userBehaviorRepository.getUserBehaviorProfile('guest_user');
 
-      debugPrint(
-          '🔄 NavigationHelper: Profile loaded - ${existingProfile != null ? 'Found existing profile' : 'No existing profile'}');
+      debugPrint('navigation_helper: Diagnostic output redacted');
 
       if (existingProfile != null) {
-        debugPrint(
-            '🔄 NavigationHelper: Profile details - Income: ${existingProfile.incomeStability.displayName}, Data consent: ${existingProfile.hasDataConsent}');
+        debugPrint('navigation_helper: Diagnostic output redacted');
       }
 
       if (!context.mounted) return null;
@@ -155,7 +153,7 @@ class NavigationHelper {
         duration: const Duration(milliseconds: 400),
       );
     } catch (e) {
-      debugPrint('❌ NavigationHelper: Error loading profile: $e');
+      debugPrint('navigation_helper: Diagnostic output redacted');
 
       // Show error and navigate without existing profile
       if (context.mounted) {
@@ -223,17 +221,18 @@ extension NavigatorExtensions on BuildContext {
       case Routes.analytic:
         return const AnalyticScreen();
       case Routes.expenses:
-    return AddExpenseScreen(
-      prefilledData:
-        arguments is Map<String, dynamic> ? arguments : null);
+        return AddExpenseScreen(
+            prefilledData:
+                arguments is Map<String, dynamic> ? arguments : null);
       case Routes.addExpense:
-    return AddExpenseScreen(
-      prefilledData:
-        arguments is Map<String, dynamic> ? arguments : null);
+        return AddExpenseScreen(
+            prefilledData:
+                arguments is Map<String, dynamic> ? arguments : null);
       case Routes.editExpense:
-    return EditExpenseScreen(
-      expense: arguments is Expense ? arguments :
-        (throw ArgumentError('EditExpense requires an Expense')));
+        return EditExpenseScreen(
+            expense: arguments is Expense
+                ? arguments
+                : (throw ArgumentError('EditExpense requires an Expense')));
       default:
         return Scaffold(
           body: Center(child: Text('No route defined for $routeName')),

@@ -30,7 +30,7 @@ class RecurringDetails {
 
   /// Optional end date for the recurring expense
   final DateTime? endDate;
-  
+
   /// Last processed date - tracks when this recurring expense was last processed
   /// This prevents duplicate expense creation
   final DateTime? lastProcessedDate;

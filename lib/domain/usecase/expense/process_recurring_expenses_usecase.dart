@@ -34,9 +34,8 @@ class ProcessRecurringExpensesUseCase {
 
       // Reload after stabilisation so we work with the latest state
       final refreshedExpenses = await _expensesRepository.getExpenses();
-      final recurringExpenses = refreshedExpenses
-          .where((expense) => expense.isRecurring)
-          .toList();
+      final recurringExpenses =
+          refreshedExpenses.where((expense) => expense.isRecurring).toList();
       final now = DateTime.now();
       final existingExpenses = List<Expense>.from(refreshedExpenses);
 
@@ -55,7 +54,8 @@ class ProcessRecurringExpensesUseCase {
       final error = AppError.from(e, stackTrace);
       error.log();
       if (kDebugMode) {
-        debugPrint('❌ Error processing recurring expenses: ${error.message}');
+        debugPrint(
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
     }
   }
@@ -105,8 +105,8 @@ class ProcessRecurringExpensesUseCase {
       final latestProcessed = templates
           .map((expense) => expense.recurringDetails!.lastProcessedDate)
           .whereType<DateTime>()
-          .fold<DateTime?>(
-              canonical.recurringDetails!.lastProcessedDate, (current, next) {
+          .fold<DateTime?>(canonical.recurringDetails!.lastProcessedDate,
+              (current, next) {
         if (current == null || next.isAfter(current)) {
           return next;
         }
@@ -138,7 +138,7 @@ class ProcessRecurringExpensesUseCase {
           originalExpense.recurringDetails == null) {
         if (kDebugMode) {
           debugPrint(
-              '⚠️ Expense ${originalExpense.id} is not recurring or has no recurring details');
+              'process_recurring_expenses_usecase: Diagnostic output redacted');
         }
         return;
       }
@@ -146,11 +146,11 @@ class ProcessRecurringExpensesUseCase {
       final recurringDetails = originalExpense.recurringDetails!;
 
       // Check if this recurring expense has reached its end date
-      if (recurringDetails.endDate != null && 
+      if (recurringDetails.endDate != null &&
           now.isAfter(recurringDetails.endDate!)) {
         if (kDebugMode) {
           debugPrint(
-              '⏰ Recurring expense ${originalExpense.id} has ended on ${recurringDetails.endDate}');
+              'process_recurring_expenses_usecase: Diagnostic output redacted');
         }
         return;
       }
@@ -165,7 +165,7 @@ class ProcessRecurringExpensesUseCase {
       if (newOccurrences.isEmpty) {
         if (kDebugMode) {
           debugPrint(
-              '✅ No new occurrences for recurring expense: ${originalExpense.remark}');
+              'process_recurring_expenses_usecase: Diagnostic output redacted');
         }
         return;
       }
@@ -180,7 +180,7 @@ class ProcessRecurringExpensesUseCase {
       if (filteredOccurrences.isEmpty) {
         if (kDebugMode) {
           debugPrint(
-              '✅ All occurrences for ${originalExpense.remark} already exist as expenses');
+              'process_recurring_expenses_usecase: Diagnostic output redacted');
         }
         // Still update the last processed date to prevent future duplicate checks
         final updated = await _updateLastProcessedDate(
@@ -211,14 +211,14 @@ class ProcessRecurringExpensesUseCase {
 
       if (kDebugMode) {
         debugPrint(
-            '✅ Processed ${filteredOccurrences.length} new occurrences for recurring expense: ${originalExpense.remark}');
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
     } catch (e, stackTrace) {
       final error = AppError.from(e, stackTrace);
       error.log();
       if (kDebugMode) {
         debugPrint(
-            '❌ Error processing recurring expense ${originalExpense.id}: ${error.message}');
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
     }
   }
@@ -235,14 +235,16 @@ class ProcessRecurringExpensesUseCase {
     DateTime startDate;
     if (recurringDetails.lastProcessedDate != null) {
       // Start from the day after the last processed date
-      startDate = recurringDetails.lastProcessedDate!.add(const Duration(days: 1));
+      startDate =
+          recurringDetails.lastProcessedDate!.add(const Duration(days: 1));
     } else {
       // If never processed, start from the day after the original expense date
       startDate = originalExpense.date.add(const Duration(days: 1));
     }
 
     // Calculate the first occurrence after start date
-    DateTime currentDate = _getNextOccurrence(recurringDetails, startDate.subtract(const Duration(days: 1)));
+    DateTime currentDate = _getNextOccurrence(
+        recurringDetails, startDate.subtract(const Duration(days: 1)));
 
     while (currentDate.isBefore(now) || _isSameDay(currentDate, now)) {
       // Check if this occurrence should be added
@@ -292,7 +294,7 @@ class ProcessRecurringExpensesUseCase {
         filteredOccurrences.add(occurrence);
       } else if (kDebugMode) {
         debugPrint(
-            '🔍 Duplicate expense found for ${originalExpense.remark} on ${occurrence.toIso8601String()}, skipping');
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
     }
 
@@ -300,7 +302,8 @@ class ProcessRecurringExpensesUseCase {
   }
 
   void _replaceExpenseInCache(List<Expense> cache, Expense updatedExpense) {
-    final index = cache.indexWhere((expense) => expense.id == updatedExpense.id);
+    final index =
+        cache.indexWhere((expense) => expense.id == updatedExpense.id);
     if (index == -1) {
       cache.add(updatedExpense);
       return;
@@ -346,12 +349,13 @@ class ProcessRecurringExpensesUseCase {
 
       if (kDebugMode) {
         debugPrint(
-            '✅ Updated last processed date for ${originalExpense.remark} to ${lastProcessedDate.toIso8601String()}');
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
       return updatedExpense;
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('❌ Failed to update last processed date: $e');
+        debugPrint(
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
       // Don't rethrow - this is not critical for the main functionality
       return null;
@@ -467,13 +471,14 @@ class ProcessRecurringExpensesUseCase {
       await _expensesRepository.addExpense(expense);
       if (kDebugMode) {
         debugPrint(
-            '✅ Created recurring expense: ${expense.remark} for ${occurrenceDate.toIso8601String()}');
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
     } catch (e, stackTrace) {
       final error = AppError.from(e, stackTrace);
       error.log();
       if (kDebugMode) {
-        debugPrint('❌ Failed to create expense from recurring: ${error.message}');
+        debugPrint(
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
       rethrow;
     }
@@ -500,7 +505,8 @@ class ProcessRecurringExpensesUseCase {
           originalExpense.recurringDetails!, originalExpense.date);
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('❌ Error calculating next occurrence: $e');
+        debugPrint(
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
       return null;
     }
@@ -526,7 +532,8 @@ class ProcessRecurringExpensesUseCase {
       return occurrences.isNotEmpty;
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('❌ Error checking if due for processing: $e');
+        debugPrint(
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
       return false;
     }
@@ -559,7 +566,8 @@ class ProcessRecurringExpensesUseCase {
       return filteredOccurrences.length;
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('❌ Error getting pending occurrences count: $e');
+        debugPrint(
+            'process_recurring_expenses_usecase: Diagnostic output redacted');
       }
       return 0;
     }
@@ -627,7 +635,7 @@ class _RecurringTemplateKey {
   int get hashCode => Object.hash(
         remark,
         amount,
-    categoryId,
+        categoryId,
         method,
         currency,
         description,

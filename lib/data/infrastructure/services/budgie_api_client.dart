@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../core/config/app_config.dart';
 import '../../models/exceptions.dart';
 import '../network/connectivity_service.dart';
 import '../../models/expense_detection_models.dart';
@@ -15,39 +16,25 @@ import '../../models/spending_behavior_models.dart';
 /// This service handles all communication with the BudgieAI FastAPI backend following clean architecture principles.
 /// It provides a centralized, type-safe way to interact with AI-powered services through RESTful APIs.
 class BudgieApiClient {
-  static final BudgieApiClient _instance = BudgieApiClient._internal();
-  factory BudgieApiClient() => _instance;
-  BudgieApiClient._internal();
+  BudgieApiClient({
+    required http.Client client,
+    required ConnectivityService connectivityService,
+  })  : _client = client,
+        _connectivityService = connectivityService;
 
   //         ? 'http://10.0.2.2:8000'
   //         : 'http://localhost:8000'
 
-  static const String _baseUrl = String.fromEnvironment(
-    'BUDGIE_API_BASE_URL',
-    defaultValue: 'https://budgiefastapi.onrender.com',
-  );
-  static const String _apiVersion = String.fromEnvironment(
-    'BUDGIE_API_VERSION',
-    defaultValue: 'v1',
-  );
-  static const String _apiBaseUrl = '$_baseUrl/$_apiVersion';
+  static String get _apiBaseUrl =>
+      '${AppConfig.apiBaseUrl}/${AppConfig.apiVersion}';
 
   // Timeouts
-  // ignore: unused_field
-  static const Duration _connectTimeout = Duration(seconds: 30);
   static const Duration _receiveTimeout = Duration(seconds: 180);
-  // ignore: unused_field
-  static const Duration _sendTimeout = Duration(seconds: 60);
 
   // HTTP Client
-  late http.Client _client;
-  ConnectivityService? _connectivityService;
+  final http.Client _client;
+  final ConnectivityService _connectivityService;
   bool _isInitialized = false;
-
-  /// Set the connectivity service for dependency injection
-  void setConnectivityService(ConnectivityService connectivityService) {
-    _connectivityService = connectivityService;
-  }
 
   /// Initialize the HTTP client service
   Future<void> initialize() async {
@@ -55,13 +42,12 @@ class BudgieApiClient {
 
     try {
       debugPrint('🤖 BudgieApiClient: Initializing HTTP client...');
-      _client = http.Client();
       _isInitialized = true;
       debugPrint('🤖 BudgieApiClient: Initialized successfully');
-    } catch (e) {
-      debugPrint('🤖 BudgieApiClient: Initialization error: $e');
+    } catch (_) {
+      debugPrint('BudgieApiClient: Initialization failed');
       throw AIApiException(
-        'Failed to initialize BudgieAI API client: $e',
+        'Failed to initialize BudgieAI API client',
         code: 'CLIENT_INIT_ERROR',
       );
     }
@@ -69,8 +55,7 @@ class BudgieApiClient {
 
   /// Check network connectivity
   Future<bool> _hasConnection() async {
-    if (_connectivityService == null) return true;
-    return await _connectivityService!.isConnected;
+    return await _connectivityService.isConnected;
   }
 
   /// Generic API request handler with error handling
@@ -88,8 +73,9 @@ class BudgieApiClient {
     }
 
     final url = Uri.parse('$_apiBaseUrl$endpoint');
-    debugPrint(
-        '🤖 [API CALL] $method $url'); // <-- Add this line to log the full API URL and method
+    if (AppConfig.enableVerboseLogging && kDebugMode) {
+      debugPrint('gemini_api_client: Diagnostic output redacted');
+    }
     final defaultHeaders = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -123,14 +109,13 @@ class BudgieApiClient {
     } on SocketException {
       throw AIApiException('Network error: Unable to connect to server',
           code: 'NETWORK_ERROR');
-    } on HttpException catch (e) {
-      throw AIApiException('HTTP error: ${e.message}', code: 'HTTP_ERROR');
+    } on HttpException {
+      throw AIApiException('HTTP error', code: 'HTTP_ERROR');
     } on TimeoutException {
       throw AIApiException('Request timeout: Server took too long to respond',
           code: 'TIMEOUT');
-    } catch (e) {
-      throw AIApiException('Unexpected error: ${e.toString()}',
-          code: 'UNKNOWN_ERROR');
+    } catch (_) {
+      throw AIApiException('Unexpected API error', code: 'UNKNOWN_ERROR');
     }
 
     return _handleResponse(response);
@@ -150,7 +135,7 @@ class BudgieApiClient {
           _extractErrorMessage(responseData, statusCode),
           code: 'API_ERROR',
           statusCode: statusCode,
-          details: responseData, // Log the full response body for debugging
+          details: {'statusCode': statusCode},
         );
       }
     } catch (e) {
@@ -193,8 +178,8 @@ class BudgieApiClient {
       debugPrint(
           '🤖 BudgieApiClient: Expense extraction response received successfully');
       return response;
-    } catch (e) {
-      debugPrint('🤖 BudgieApiClient: Error extracting expense: $e');
+    } catch (_) {
+      debugPrint('BudgieApiClient: Expense extraction request failed');
       rethrow;
     }
   }
@@ -218,8 +203,8 @@ class BudgieApiClient {
       debugPrint(
           '🤖 BudgieApiClient: Budget reallocation response received successfully');
       return response;
-    } catch (e) {
-      debugPrint('🤖 BudgieApiClient: Error analyzing budget reallocation: $e');
+    } catch (_) {
+      debugPrint('BudgieApiClient: Budget reallocation request failed');
       rethrow;
     }
   }
@@ -243,8 +228,8 @@ class BudgieApiClient {
       debugPrint(
           '🤖 BudgieApiClient: Spending behavior response received successfully');
       return response;
-    } catch (e) {
-      debugPrint('🤖 BudgieApiClient: Error analyzing spending behavior: $e');
+    } catch (_) {
+      debugPrint('BudgieApiClient: Spending behavior request failed');
       rethrow;
     }
   }
@@ -296,8 +281,8 @@ class BudgieApiClient {
       }
 
       return healthStatus;
-    } catch (e) {
-      debugPrint('🤖 BudgieApiClient: Error checking services health: $e');
+    } catch (_) {
+      debugPrint('BudgieApiClient: Service health check failed');
       return {
         'expense_detection': false,
         'budget_reallocation': false,
@@ -314,8 +299,6 @@ class BudgieApiClient {
 
   /// Reset the service (useful for testing or changing configurations)
   void reset() {
-    _client.close();
-    _client = http.Client();
     _isInitialized = false;
     debugPrint('🤖 BudgieApiClient: Service reset');
   }
@@ -330,8 +313,6 @@ class BudgieApiClient {
 
   /// Dispose resources
   void dispose() {
-    _client.close();
-    _connectivityService = null;
     _isInitialized = false;
     debugPrint('🤖 BudgieApiClient: Disposed');
   }

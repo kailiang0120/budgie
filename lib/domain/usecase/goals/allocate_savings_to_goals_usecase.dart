@@ -1,6 +1,6 @@
 import 'package:uuid/uuid.dart';
 
-import '../../../data/local/database/app_database.dart';
+import '../../../data/local/database/app_database.dart' show AppDatabase;
 import '../../entities/budget.dart';
 import '../../entities/category.dart' as category;
 import '../../entities/expense.dart';
@@ -40,7 +40,8 @@ class AllocateSavingsToGoalsUseCase {
       final goals = await _goalsRepository.getActiveGoals();
       if (goals.isEmpty) return <String, double>{};
 
-      final budgets = await _budgetRepository.getPreviousMonthBudgetsWithSavings();
+      final budgets =
+          await _budgetRepository.getPreviousMonthBudgetsWithSavings();
       if (budgets.any((entry) => entry.budget.currency != 'MYR')) {
         throw StateError('Goal funding currently supports MYR budgets only');
       }
@@ -50,15 +51,16 @@ class AllocateSavingsToGoalsUseCase {
       );
       final available = savingsCents / 100;
       if (customAmount != null &&
-          (!customAmount.isFinite || customAmount <= 0 ||
+          (!customAmount.isFinite ||
+              customAmount <= 0 ||
               _toCents(customAmount) > savingsCents)) {
-        throw StateError('Funding amount must be positive and within available savings');
+        throw StateError(
+            'Funding amount must be positive and within available savings');
       }
       if (available <= 0) return <String, double>{};
 
-      final requested = customAmount == null
-          ? available
-          : _toCents(customAmount) / 100;
+      final requested =
+          customAmount == null ? available : _toCents(customAmount) / 100;
       final rawDistribution = _fundingService.calculateFundingDistribution(
         activeGoals: goals,
         availableSavings: requested,
@@ -76,7 +78,9 @@ class AllocateSavingsToGoalsUseCase {
       final goalsById = {for (final goal in goals) goal.id: goal};
       for (final entry in distribution.entries) {
         final goal = goalsById[entry.key];
-        if (goal == null) throw StateError('Funding plan contains an unknown goal');
+        if (goal == null) {
+          throw StateError('Funding plan contains an unknown goal');
+        }
         await _goalsRepository.updateGoal(
           goal.copyWithNewAmount(goal.currentAmount + entry.value),
         );
@@ -86,15 +90,17 @@ class AllocateSavingsToGoalsUseCase {
       for (final entry in budgets) {
         if (remainingCents == 0) break;
         final savedCents = _toCents(entry.budget.saving);
-        final spentCents = savedCents < remainingCents ? savedCents : remainingCents;
+        final spentCents =
+            savedCents < remainingCents ? savedCents : remainingCents;
         if (spentCents <= 0) continue;
         final spent = spentCents / 100;
         final others = entry.budget.categories[category.Category.others.id];
-        final updatedCategories = Map<String, CategoryBudget>.from(entry.budget.categories)
-          ..[category.Category.others.id] = CategoryBudget(
-            budget: (others?.budget ?? 0) + spent,
-            left: others?.left ?? 0,
-          );
+        final updatedCategories =
+            Map<String, CategoryBudget>.from(entry.budget.categories)
+              ..[category.Category.others.id] = CategoryBudget(
+                budget: (others?.budget ?? 0) + spent,
+                left: others?.left ?? 0,
+              );
         await _budgetRepository.setBudget(
           entry.monthId,
           entry.budget.copyWith(
@@ -147,7 +153,8 @@ class AllocateSavingsToGoalsUseCase {
   }
 
   Future<double> getAvailableSavings() async {
-    final budgets = await _budgetRepository.getPreviousMonthBudgetsWithSavings();
+    final budgets =
+        await _budgetRepository.getPreviousMonthBudgetsWithSavings();
     if (budgets.any((entry) => entry.budget.currency != 'MYR')) {
       throw StateError('Goal funding currently supports MYR budgets only');
     }
@@ -171,7 +178,8 @@ class AllocateSavingsToGoalsUseCase {
   Future<Map<String, double>> previewCustomDistribution(double amount) async {
     final available = await getAvailableSavings();
     if (!amount.isFinite || amount <= 0 || amount > available) {
-      throw StateError('Funding amount must be positive and within available savings');
+      throw StateError(
+          'Funding amount must be positive and within available savings');
     }
     final goals = await _goalsRepository.getActiveGoals();
     if (goals.isEmpty) return {};

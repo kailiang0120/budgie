@@ -17,3 +17,12 @@ flutter run
 The API defaults to `https://budgiefastapi.onrender.com` and version `v1`. Override them with `--dart-define=BUDGIE_API_BASE_URL=https://your-api.example` and `--dart-define=BUDGIE_API_VERSION=v1`.
 
 Cross-currency conversion requires the backend `GET /v1/exchange-rates` endpoint. Its response provides MYR-based rates and an effective date. The app keeps a dated local cache for offline use; conversions fail clearly if no usable rate is available.
+
+## Repository guide
+
+- [Architecture](docs/architecture.md)
+- [Database](docs/database.md)
+- [Data and privacy](docs/data-and-privacy.md)
+- [Development](docs/development.md)
+
+Earlier refactoring proposals are archived under `docs/archive/` and describe historical versions.

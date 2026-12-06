@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 
 import '../entities/category.dart' as app_category;
 import '../../data/models/expense_detection_models.dart';
-import '../../di/injection_container.dart' as di;
 import '../../data/infrastructure/services/budgie_api_client.dart';
 import '../../data/infrastructure/services/notification_service.dart';
 
@@ -44,7 +43,7 @@ abstract class ExpenseExtractionService {
 ///
 /// Usage example:
 /// ```dart
-/// final service = ExpenseExtractionDomainService();
+/// final service = serviceLocator<ExpenseExtractionDomainService>();
 /// await service.initialize();
 ///
 /// // Option 1: Complete hybrid processing (recommended)
@@ -69,31 +68,23 @@ abstract class ExpenseExtractionService {
 /// }
 /// ```
 class ExpenseExtractionDomainService {
-  static final ExpenseExtractionDomainService _instance =
-      ExpenseExtractionDomainService._internal();
-  factory ExpenseExtractionDomainService() => _instance;
-  ExpenseExtractionDomainService._internal();
+  ExpenseExtractionDomainService({
+    required ExpenseExtractionService extractionService,
+    required NotificationService notificationService,
+    required BudgieApiClient apiClient,
+  })  : _extractionService = extractionService,
+        _notificationService = notificationService,
+        _apiClient = apiClient;
 
   // Dependencies (injected from infrastructure)
-  ExpenseExtractionService? _extractionService;
-  NotificationService? _notificationService;
+  final ExpenseExtractionService _extractionService;
+  final NotificationService _notificationService;
+  final BudgieApiClient _apiClient;
   bool _isInitialized = false;
 
   // Business rules and configuration
   static const double _minimumConfidenceThreshold = 0.5;
-  // ignore: unused_field
-  static const double _highConfidenceThreshold = 0.8;
   static const Duration _maxProcessingTime = Duration(seconds: 10);
-
-  /// Set the extraction service implementation (dependency injection)
-  void setExtractionService(ExpenseExtractionService extractionService) {
-    _extractionService = extractionService;
-  }
-
-  /// Set the notification service implementation
-  void setNotificationService(NotificationService notificationService) {
-    _notificationService = notificationService;
-  }
 
   /// Initialize the expense extraction service
   Future<void> initialize() async {
@@ -102,28 +93,17 @@ class ExpenseExtractionDomainService {
     try {
       debugPrint('🤖 ExpenseExtractionDomainService: Initializing...');
 
-      if (_extractionService == null) {
-        throw Exception(
-            'Extraction service not injected. Call setExtractionService() first.');
-      }
-      if (_notificationService == null) {
-        throw Exception(
-            'Notification service not injected. Call setNotificationService() first.');
-      }
-
       // Initialize BudgieApiClient with connectivity service
       try {
-        final budgieApiClient = di.sl<BudgieApiClient>();
-        await budgieApiClient.initialize(modelPreset: 'gemma3_27b');
+        await _apiClient.initialize();
         debugPrint(
             '✅ ExpenseExtractionDomainService: Gemini API client initialized');
       } catch (e) {
-        debugPrint(
-            '⚠️ ExpenseExtractionDomainService: Gemini API client initialization failed: $e');
+        debugPrint('expense_extraction_service: Diagnostic output redacted');
       }
 
       // Verify extraction service is healthy
-      final isHealthy = await _extractionService!.isHealthy();
+      final isHealthy = await _extractionService.isHealthy();
       if (!isHealthy) {
         debugPrint(
             '⚠️ ExpenseExtractionDomainService: Extraction service is not healthy');
@@ -131,8 +111,8 @@ class ExpenseExtractionDomainService {
 
       _isInitialized = true;
       debugPrint('✅ ExpenseExtractionDomainService: Initialization completed');
-    } catch (e) {
-      debugPrint('❌ ExpenseExtractionDomainService: Initialization failed: $e');
+    } catch (_) {
+      debugPrint('ExpenseExtractionDomainService: Initialization failed');
       // Service should fail gracefully if models are not available
       _isInitialized = true;
     }
@@ -153,21 +133,19 @@ class ExpenseExtractionDomainService {
     try {
       await _ensureInitialized();
 
-      debugPrint(
-          '🤖 ExpenseExtractionDomainService: Classifying notification from ${source ?? 'unknown'}');
+      debugPrint('expense_extraction_service: Diagnostic output redacted');
 
-      final result = await _extractionService!.classifyNotification(
+      final result = await _extractionService.classifyNotification(
         title: title,
         content: content,
         source: source,
         packageName: packageName,
       );
 
-      debugPrint(
-          '✅ ExpenseExtractionDomainService: Classification result: $result');
+      debugPrint('expense_extraction_service: Diagnostic output redacted');
       return result;
-    } catch (e) {
-      debugPrint('❌ ExpenseExtractionDomainService: Classification failed: $e');
+    } catch (_) {
+      debugPrint('ExpenseExtractionDomainService: Classification failed');
       return false;
     }
   }
@@ -202,10 +180,10 @@ class ExpenseExtractionDomainService {
       }
 
       // Step 2: Extract expense details using API
-    // ignore: unused_local_variable
-    final notificationText = title.isNotEmpty && content.isNotEmpty
-      ? '$title: $content'
-      : (title.isNotEmpty ? title : content);
+      // ignore: unused_local_variable
+      final notificationText = title.isNotEmpty && content.isNotEmpty
+          ? '$title: $content'
+          : (title.isNotEmpty ? title : content);
 
       return await extractExpenseDetails(
         title: title,
@@ -216,8 +194,8 @@ class ExpenseExtractionDomainService {
         timestamp: timestamp,
         eventId: eventId,
       );
-    } catch (e) {
-      debugPrint('❌ ExpenseExtractionDomainService: Processing failed: $e');
+    } catch (_) {
+      debugPrint('ExpenseExtractionDomainService: Processing failed');
       return null;
     }
   }
@@ -243,9 +221,8 @@ class ExpenseExtractionDomainService {
     try {
       await _ensureInitialized();
 
-      debugPrint(
-          '🤖 ExpenseExtractionDomainService: Extracting details from $source');
-      debugPrint('🤖 Text length: ${title.length + content.length} characters');
+      debugPrint('expense_extraction_service: Diagnostic output redacted');
+      debugPrint('ExpenseExtractionDomainService: Extraction request started');
 
       final startTime = DateTime.now();
 
@@ -253,7 +230,7 @@ class ExpenseExtractionDomainService {
       final availableCategories = _getAvailableCategories();
 
       // Delegate to API extraction service
-      final extractionResult = await _extractionService!.extractExpenseDetails(
+      final extractionResult = await _extractionService.extractExpenseDetails(
         title: title,
         content: content,
         source: source,
@@ -270,8 +247,7 @@ class ExpenseExtractionDomainService {
           _validateExtractionResult(extractionResult, processingTime);
 
       if (validatedResult != null) {
-        debugPrint(
-            '✅ ExpenseExtractionDomainService: Extraction successful with confidence ${validatedResult.confidence}');
+        debugPrint('expense_extraction_service: Diagnostic output redacted');
 
         // Record the detection and send actionable notification
         await _recordAndNotify(
@@ -290,8 +266,8 @@ class ExpenseExtractionDomainService {
       debugPrint(
           '🔍 ExpenseExtractionDomainService: Extraction validation failed');
       return null;
-    } catch (e) {
-      debugPrint('❌ ExpenseExtractionDomainService: Extraction failed: $e');
+    } catch (_) {
+      debugPrint('ExpenseExtractionDomainService: Extraction failed');
       return null;
     }
   }
@@ -310,16 +286,16 @@ class ExpenseExtractionDomainService {
   }) async {
     try {
       // Generate a simple detection ID for notification payload
-      final detectionId = eventId ?? '$packageName:${timestamp.millisecondsSinceEpoch}';
+      final detectionId =
+          eventId ?? '$packageName:${timestamp.millisecondsSinceEpoch}';
 
-      await _notificationService?.sendExpenseDetectedNotification(
+      await _notificationService.sendExpenseDetectedNotification(
         detectionId: detectionId,
         extractionResult: result,
         timestamp: timestamp,
       );
-    } catch (e) {
-      debugPrint(
-          '❌ ExpenseExtractionDomainService: Failed to send notification: $e');
+    } catch (_) {
+      debugPrint('ExpenseExtractionDomainService: Failed to send notification');
     }
   }
 
@@ -335,8 +311,7 @@ class ExpenseExtractionDomainService {
 
     // Business Rule 1: Must meet minimum confidence threshold
     if (extractionResult.confidence < _minimumConfidenceThreshold) {
-      debugPrint(
-          '🔍 ExpenseExtractionDomainService: Confidence ${extractionResult.confidence} below threshold $_minimumConfidenceThreshold');
+      debugPrint('expense_extraction_service: Diagnostic output redacted');
       return null;
     }
 
@@ -349,8 +324,7 @@ class ExpenseExtractionDomainService {
 
     // Business Rule 3: Processing time should be reasonable
     if (processingTime > _maxProcessingTime) {
-      debugPrint(
-          '⚠️ ExpenseExtractionDomainService: Processing took ${processingTime.inSeconds}s (max: ${_maxProcessingTime.inSeconds}s)');
+      debugPrint('expense_extraction_service: Diagnostic output redacted');
       // Don't reject, just warn for API calls
     }
 
@@ -391,12 +365,10 @@ class ExpenseExtractionDomainService {
   }
 
   /// Check if service is properly initialized
-  bool get isInitialized => _isInitialized && _extractionService != null;
+  bool get isInitialized => _isInitialized;
 
   /// Clean up resources
   void dispose() {
-    _extractionService = null;
-    _notificationService = null;
     _isInitialized = false;
     debugPrint('🤖 ExpenseExtractionDomainService: Disposed');
   }

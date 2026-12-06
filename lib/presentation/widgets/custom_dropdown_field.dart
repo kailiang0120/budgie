@@ -40,7 +40,7 @@ class CustomDropdownField<T> extends StatelessWidget {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return DropdownButtonFormField<T>(
-      value: value,
+      initialValue: value,
       decoration: InputDecoration(
         labelText: isRequired ? '$labelText *' : labelText,
         prefixIcon: prefixIcon != null

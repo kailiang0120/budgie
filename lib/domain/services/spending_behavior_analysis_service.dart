@@ -21,25 +21,16 @@ import '../../data/infrastructure/services/budgie_api_client.dart';
 /// - Anomaly detection
 class SpendingBehaviorAnalysisService {
   static const int minimumExpenseCount = 10;
-  static final SpendingBehaviorAnalysisService _instance =
-      SpendingBehaviorAnalysisService._internal();
-  factory SpendingBehaviorAnalysisService() => _instance;
-  SpendingBehaviorAnalysisService._internal();
+  SpendingBehaviorAnalysisService({
+    required BudgieApiClient apiClient,
+    required ConnectivityService connectivityService,
+  })  : _apiClient = apiClient,
+        _connectivityService = connectivityService;
 
   // Services
-  BudgieApiClient? _apiClient;
-  ConnectivityService? _connectivityService;
+  final BudgieApiClient _apiClient;
+  final ConnectivityService _connectivityService;
   bool _isInitialized = false;
-
-  /// Set the API client (for dependency injection)
-  void setBudgieApiClient(BudgieApiClient apiClient) {
-    _apiClient = apiClient;
-  }
-
-  /// Set the connectivity service (for dependency injection)
-  void setConnectivityService(ConnectivityService connectivityService) {
-    _connectivityService = connectivityService;
-  }
 
   /// Initialize the spending behavior analysis service
   Future<void> initialize() async {
@@ -48,22 +39,15 @@ class SpendingBehaviorAnalysisService {
     try {
       debugPrint('💡 SpendingBehaviorAnalysisService: Initializing...');
 
-      if (_apiClient == null) {
-        throw AIApiException(
-          'API client not set',
-          code: 'CLIENT_NOT_SET',
-        );
-      }
-
       // Initialize the API client
-      await _apiClient!.initialize();
+      await _apiClient.initialize();
 
       _isInitialized = true;
       debugPrint(
           '💡 SpendingBehaviorAnalysisService: Initialized successfully');
     } catch (e) {
       debugPrint(
-          '💡 SpendingBehaviorAnalysisService: Initialization error: $e');
+          'spending_behavior_analysis_service: Diagnostic output redacted');
       throw AIApiException(
         'Failed to initialize spending behavior analysis service: $e',
         code: 'INITIALIZATION_ERROR',
@@ -89,7 +73,8 @@ class SpendingBehaviorAnalysisService {
     try {
       await _ensureInitialized();
       await _checkConnectivity();
-      _validateInputData(historicalExpenses, currentBudget, userProfile, asOfDate);
+      _validateInputData(
+          historicalExpenses, currentBudget, userProfile, asOfDate);
 
       debugPrint('💡 Starting comprehensive spending behavior analysis...');
 
@@ -108,35 +93,27 @@ class SpendingBehaviorAnalysisService {
           '💡 Comprehensive spending behavior analysis completed successfully');
       return analysisResult;
     } catch (e) {
-      debugPrint('💡 Comprehensive spending behavior analysis error: $e');
+      debugPrint('Spending behavior analysis failed');
 
       if (e is AIApiException) {
         rethrow;
       }
 
       throw AIApiException(
-        'Failed to analyze spending behavior: $e',
+        'Failed to analyze spending behavior',
         code: 'ANALYSIS_ERROR',
-        details: {'originalError': e.toString()},
       );
     }
   }
 
   Future<void> _ensureInitialized() async {
-    if (!_isInitialized || _apiClient == null) {
+    if (!_isInitialized) {
       await initialize();
     }
   }
 
   Future<void> _checkConnectivity() async {
-    if (_connectivityService == null) {
-      throw AIApiException(
-        'Connectivity service not initialized',
-        code: 'SERVICE_NOT_INITIALIZED',
-      );
-    }
-
-    final isConnected = await _connectivityService!.isConnected;
+    final isConnected = await _connectivityService.isConnected;
     if (!isConnected) {
       throw AIApiException(
         'Internet connection required for spending behavior analysis',
@@ -176,7 +153,8 @@ class SpendingBehaviorAnalysisService {
     final endDate = DateTime(asOfDate.year, asOfDate.month, asOfDate.day + 1);
     final monthStart = DateTime(asOfDate.year, asOfDate.month);
     final relevantExpenses = historicalExpenses
-        .where((expense) => !expense.date.isBefore(monthStart) &&
+        .where((expense) =>
+            !expense.date.isBefore(monthStart) &&
             expense.date.isBefore(endDate))
         .toList();
 
@@ -198,7 +176,8 @@ class SpendingBehaviorAnalysisService {
     final endDate = DateTime(asOfDate.year, asOfDate.month, asOfDate.day + 1);
     final monthStart = DateTime(asOfDate.year, asOfDate.month);
     final relevantExpenses = historicalExpenses
-        .where((expense) => !expense.date.isBefore(monthStart) &&
+        .where((expense) =>
+            !expense.date.isBefore(monthStart) &&
             expense.date.isBefore(endDate))
         .toList();
 
@@ -206,13 +185,16 @@ class SpendingBehaviorAnalysisService {
     relevantExpenses.sort((a, b) => a.date.compareTo(b.date));
 
     debugPrint('💡 [COMPREHENSIVE ANALYSIS DATA PREPARATION] ===============');
-    debugPrint('💡 Total historical expenses: ${historicalExpenses.length}');
     debugPrint(
-        '💡 Relevant expenses (selected month): ${relevantExpenses.length}');
-    debugPrint('💡 User profile complete: ${userProfile.isComplete}');
-    debugPrint('💡 Financial goals: ${goals?.length ?? 0}');
+        'spending_behavior_analysis_service: Diagnostic output redacted');
     debugPrint(
-        '💡 Current budget total: ${currentBudget.total} ${currentBudget.currency}');
+        'spending_behavior_analysis_service: Diagnostic output redacted');
+    debugPrint(
+        'spending_behavior_analysis_service: Diagnostic output redacted');
+    debugPrint(
+        'spending_behavior_analysis_service: Diagnostic output redacted');
+    debugPrint(
+        'spending_behavior_analysis_service: Diagnostic output redacted');
 
     return SpendingBehaviorAnalysisRequest(
       historicalExpenses: relevantExpenses
@@ -232,18 +214,17 @@ class SpendingBehaviorAnalysisService {
     try {
       debugPrint('💡 Calling FastAPI backend for comprehensive analysis...');
 
-      final response = await _apiClient!.analyzeSpendingBehavior(
+      final response = await _apiClient.analyzeSpendingBehavior(
         request: request,
       );
 
       debugPrint('💡 FastAPI backend response received successfully');
       return response;
-    } catch (e) {
-      debugPrint('💡 Failed to call FastAPI backend: $e');
+    } catch (_) {
+      debugPrint('Spending behavior backend request failed');
       throw AIApiException(
-        'AI analysis failed: $e',
+        'AI analysis failed',
         code: 'API_ERROR',
-        details: {'originalError': e.toString()},
       );
     }
   }
@@ -253,60 +234,44 @@ class SpendingBehaviorAnalysisService {
     try {
       debugPrint('💡 [AI COMPREHENSIVE RESPONSE - SIMPLIFIED] ===============');
       debugPrint('💡 Raw response received');
-      debugPrint('💡 Response keys: ${response.keys.toList()}');
+      debugPrint(
+          'spending_behavior_analysis_service: Diagnostic output redacted');
 
       // Log the main response components
       if (response.containsKey('categoryInsights')) {
-        final categoryInsights =
-            response['categoryInsights'] as List<dynamic>? ?? [];
-        debugPrint('💡 Category insights count: ${categoryInsights.length}');
+        debugPrint(
+            'SpendingBehaviorAnalysisService: Category insights received');
       }
 
       if (response.containsKey('keyInsights')) {
-        final keyInsights = response['keyInsights'] as List<dynamic>? ?? [];
-        debugPrint('💡 Key insights count: ${keyInsights.length}');
+        debugPrint('SpendingBehaviorAnalysisService: Key insights received');
       }
 
       if (response.containsKey('actionableRecommendations')) {
-        final recommendations =
-            response['actionableRecommendations'] as List<dynamic>? ?? [];
-        debugPrint(
-            '💡 Actionable recommendations count: ${recommendations.length}');
+        debugPrint('SpendingBehaviorAnalysisService: Recommendations received');
       }
 
       if (response.containsKey('summary')) {
-        final summary = response['summary'] as String? ?? '';
-        debugPrint('💡 Summary length: ${summary.length} characters');
+        debugPrint('SpendingBehaviorAnalysisService: Summary received');
       }
 
       final analysisResult = SpendingBehaviorAnalysisResult.fromJson(response);
 
       debugPrint('💡 Simplified response parsed successfully');
-      debugPrint('💡 Summary: ${analysisResult.summary}');
-      debugPrint(
-          '💡 Category insights: ${analysisResult.categoryInsights.length}');
-      debugPrint('💡 Key insights: ${analysisResult.keyInsights.length}');
-      debugPrint(
-          '💡 Recommendations: ${analysisResult.actionableRecommendations.length}');
+      debugPrint('SpendingBehaviorAnalysisService: Response parsed');
 
       return analysisResult;
-    } catch (e) {
-      debugPrint('💡 Failed to parse simplified response: $e');
+    } catch (_) {
+      debugPrint('Spending behavior response parsing failed');
       throw AIApiException(
-        'Failed to parse comprehensive analysis: $e',
+        'Failed to parse comprehensive analysis',
         code: 'PARSE_ERROR',
-        details: {
-          'originalError': e.toString(),
-          'rawResponse': response.toString()
-        },
       );
     }
   }
 
   /// Clean up resources
   void dispose() {
-    _apiClient = null;
-    _connectivityService = null;
     _isInitialized = false;
     debugPrint('💡 SpendingBehaviorAnalysisService: Disposed');
   }

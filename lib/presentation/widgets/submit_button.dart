@@ -21,7 +21,7 @@ class SubmitButton extends StatelessWidget {
   final double? width;
 
   final double height;
-  
+
   final bool enabled;
 
   const SubmitButton({

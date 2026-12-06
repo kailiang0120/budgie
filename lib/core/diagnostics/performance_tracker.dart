@@ -24,7 +24,8 @@ class PerformanceTracker {
   static void startServiceInit(String serviceName) {
     if (_activeTimers.containsKey(serviceName)) {
       if (kDebugMode) {
-        developer.log('Timer already running for $serviceName', 
+        developer.log(
+          'Timer already running for $serviceName',
           name: 'PerformanceTracker',
           level: 900,
         );
@@ -44,7 +45,8 @@ class PerformanceTracker {
     final timer = _activeTimers.remove(serviceName);
     if (timer == null) {
       if (kDebugMode) {
-        developer.log('No timer found for $serviceName', 
+        developer.log(
+          'No timer found for $serviceName',
           name: 'PerformanceTracker',
           level: 900,
         );
@@ -54,7 +56,7 @@ class PerformanceTracker {
 
     timer.stop();
     developer.Timeline.finishSync();
-    
+
     final elapsedMs = timer.elapsedMilliseconds;
     _initializationTimes[serviceName] = elapsedMs;
     _initializationOrder.add(serviceName);
@@ -67,7 +69,7 @@ class PerformanceTracker {
         time: DateTime.now(),
       );
     }
-    
+
     // Add instant event to timeline for easier visualization
     developer.Timeline.instantSync('$serviceName: ${elapsedMs}ms');
   }
@@ -125,7 +127,7 @@ class PerformanceTracker {
     final report = getPerformanceReport();
 
     developer.Timeline.finishSync(); // Finish app startup tracking
-    
+
     if (kDebugMode) {
       developer.log(
         '===== DEPENDENCY INJECTION PERFORMANCE REPORT =====',
@@ -143,7 +145,7 @@ class PerformanceTracker {
         'Services initialized: ${report['servicesInitialized']}',
         name: 'PerformanceTracker',
       );
-      
+
       final avgTime = report['averageServiceTime'];
       if (avgTime != null && avgTime > 0) {
         developer.log(
@@ -154,30 +156,31 @@ class PerformanceTracker {
 
       developer.log('Slowest services:', name: 'PerformanceTracker');
       for (final service in report['slowestServices'] as List) {
-        developer.log('  - ${service['name']}: ${service['time']}ms', 
-          name: 'PerformanceTracker');
+        developer.log('  - ${service['name']}: ${service['time']}ms',
+            name: 'PerformanceTracker');
       }
 
       developer.log('Fastest services:', name: 'PerformanceTracker');
       for (final service in report['fastestServices'] as List) {
-        developer.log('  - ${service['name']}: ${service['time']}ms', 
-          name: 'PerformanceTracker');
+        developer.log('  - ${service['name']}: ${service['time']}ms',
+            name: 'PerformanceTracker');
       }
 
       developer.log('Initialization order:', name: 'PerformanceTracker');
       for (int i = 0; i < _initializationOrder.length; i++) {
         final serviceName = _initializationOrder[i];
         final time = _initializationTimes[serviceName] ?? 0;
-        developer.log('  ${i + 1}. $serviceName (${time}ms)', 
-          name: 'PerformanceTracker');
+        developer.log('  ${i + 1}. $serviceName (${time}ms)',
+            name: 'PerformanceTracker');
       }
 
       if (_activeTimers.isNotEmpty) {
-        developer.log('Still initializing:', name: 'PerformanceTracker', level: 900);
+        developer.log('Still initializing:',
+            name: 'PerformanceTracker', level: 900);
         for (final serviceName in _activeTimers.keys) {
           final elapsed = _activeTimers[serviceName]?.elapsedMilliseconds ?? 0;
-          developer.log('  - $serviceName (${elapsed}ms so far)', 
-            name: 'PerformanceTracker', level: 900);
+          developer.log('  - $serviceName (${elapsed}ms so far)',
+              name: 'PerformanceTracker', level: 900);
         }
       }
 
@@ -260,53 +263,4 @@ class PerformanceTracker {
       developer.Timeline.finishSync();
     }
   }
-}
-
-/// Mixin for services to automatically track their initialization
-mixin PerformanceTracked {
-  String get serviceName;
-
-  /// Call this at the start of service initialization
-  void startPerformanceTracking() {
-    PerformanceTracker.startServiceInit(serviceName);
-  }
-
-  /// Call this at the end of service initialization
-  void stopPerformanceTracking() {
-    PerformanceTracker.stopServiceInit(serviceName);
-  }
-}
-
-/// Decorator to automatically track service initialization
-class PerformanceTrackedService<T> {
-  final String serviceName;
-  final T Function() _factory;
-  T? _instance;
-  bool _isInitializing = false;
-
-  PerformanceTrackedService(this.serviceName, this._factory);
-
-  T get instance {
-    if (_instance != null) return _instance!;
-
-    if (_isInitializing) {
-      throw Exception('Circular dependency detected for $serviceName');
-    }
-
-    _isInitializing = true;
-    PerformanceTracker.startServiceInit(serviceName);
-
-    try {
-      _instance = _factory();
-      PerformanceTracker.stopServiceInit(serviceName);
-      return _instance!;
-    } catch (e) {
-      PerformanceTracker.stopServiceInit(serviceName);
-      rethrow;
-    } finally {
-      _isInitializing = false;
-    }
-  }
-
-  bool get isInitialized => _instance != null;
 }

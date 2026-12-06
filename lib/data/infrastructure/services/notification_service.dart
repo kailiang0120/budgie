@@ -9,8 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/expense_detection_models.dart';
 import 'package:budgie/core/constants/routes.dart';
-import 'package:budgie/core/router/navigation_keys.dart'; // for navigatorKey
-import 'settings_service.dart'; // For SettingsService.notificationsEnabled
+import 'package:budgie/app/routing/navigation_keys.dart'; // for navigatorKey
+import 'settings_service.dart';
 
 /// Data class for navigation events triggered by notifications
 class NotificationNavigationAction {
@@ -41,9 +41,10 @@ typedef ExpenseRefreshCallback = Future<void> Function();
 /// Unified notification service for sending local notifications
 /// Provides a clean interface for all notification sending functionality
 class NotificationService {
-  static final NotificationService _instance = NotificationService._internal();
-  factory NotificationService() => _instance;
-  NotificationService._internal();
+  NotificationService({required SettingsService settingsService})
+      : _settingsService = settingsService;
+
+  final SettingsService _settingsService;
 
   // Temporary storage for extracted expense data
   final Map<String, _TempExpenseData> _tempExpenseStorage = {};
@@ -101,10 +102,10 @@ class NotificationService {
       if (kDebugMode) {
         debugPrint('✅ NotificationService: Initialization completed');
       }
-    } catch (e, stackTrace) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('❌ NotificationService: Initialization failed: $e');
-        debugPrint('📍 Stack trace: $stackTrace');
+        debugPrint('NotificationService: Initialization failed');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
       // Don't throw - app should continue working even if notifications fail
     }
@@ -119,7 +120,7 @@ class NotificationService {
     String? channelId,
   }) async {
     // Check if notifications are enabled before sending
-    if (!SettingsService.notificationsEnabled) {
+    if (!_settingsService.allowNotification) {
       if (kDebugMode) {
         debugPrint(
             '📤 NotificationService: Notifications are disabled in settings. Skipping sendNotification.');
@@ -144,12 +145,12 @@ class NotificationService {
       );
 
       if (kDebugMode) {
-        debugPrint('📤 NotificationService: Sent notification - $title');
+        debugPrint('NotificationService: Notification sent');
       }
       return true;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('❌ NotificationService: Failed to send notification: $e');
+        debugPrint('NotificationService: Failed to send notification');
       }
       return false;
     }
@@ -162,7 +163,7 @@ class NotificationService {
     required DateTime timestamp,
   }) async {
     // Check if notifications are enabled before sending
-    if (!SettingsService.notificationsEnabled) {
+    if (!_settingsService.allowNotification) {
       if (kDebugMode) {
         debugPrint(
             '📤 NotificationService: Notifications are disabled in settings. Skipping sendExpenseDetectedNotification.');
@@ -227,10 +228,9 @@ class NotificationService {
             '📤 NotificationService: Sent actionable expense notification');
       }
       return true;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ NotificationService: Failed to send actionable notification: $e');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
       return false;
     }
@@ -273,8 +273,7 @@ class NotificationService {
   }
 
   Future<void> _persistTempExpenseStorage() async {
-    final drafts = _tempExpenseStorage.values
-        .toList()
+    final drafts = _tempExpenseStorage.values.toList()
       ..sort((a, b) => a.storedAt.compareTo(b.storedAt));
     while (drafts.length > _maxStoredDrafts) {
       final oldest = drafts.removeAt(0);
@@ -283,12 +282,14 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       _draftStorageKey,
-      jsonEncode(drafts.map((item) => {
-            'detectionId': item.detectionId,
-            'result': item.extractionResult.toJson(),
-            'timestamp': item.timestamp.toIso8601String(),
-            'storedAt': item.storedAt.toIso8601String(),
-          }).toList()),
+      jsonEncode(drafts
+          .map((item) => {
+                'detectionId': item.detectionId,
+                'result': item.extractionResult.toJson(),
+                'timestamp': item.timestamp.toIso8601String(),
+                'storedAt': item.storedAt.toIso8601String(),
+              })
+          .toList()),
     );
   }
 
@@ -315,8 +316,7 @@ class NotificationService {
     _tempExpenseStorage.remove(detectionId);
     unawaited(_persistTempExpenseStorage());
     if (kDebugMode) {
-      debugPrint(
-          '📤 NotificationService: Cleared stored data for detection ID: $detectionId');
+      debugPrint('notification_service: Diagnostic output redacted');
     }
   }
 
@@ -327,7 +327,7 @@ class NotificationService {
     String? payload,
   }) async {
     // Check if notifications are enabled before sending
-    if (!SettingsService.notificationsEnabled) {
+    if (!_settingsService.allowNotification) {
       if (kDebugMode) {
         debugPrint(
             '📤 NotificationService: Notifications are disabled in settings. Skipping sendReminderNotification.');
@@ -353,7 +353,7 @@ class NotificationService {
     String? channelId,
   }) async {
     // Check if notifications are enabled before scheduling
-    if (!SettingsService.notificationsEnabled) {
+    if (!_settingsService.allowNotification) {
       if (kDebugMode) {
         debugPrint(
             '📤 NotificationService: Notifications are disabled in settings. Skipping scheduleNotification.');
@@ -397,14 +397,12 @@ class NotificationService {
       );
 
       if (kDebugMode) {
-        debugPrint(
-            '📤 NotificationService: Scheduled notification for ${scheduledTime.toString()}');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
       return true;
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ NotificationService: Failed to schedule notification: $e');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
 
       // Fallback to Future.delayed if zonedSchedule fails
@@ -426,11 +424,11 @@ class NotificationService {
     try {
       await _plugin.cancel(id);
       if (kDebugMode) {
-        debugPrint('📤 NotificationService: Cancelled notification $id');
+        debugPrint('NotificationService: Notification cancelled');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('❌ NotificationService: Failed to cancel notification: $e');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
     }
   }
@@ -442,10 +440,9 @@ class NotificationService {
       if (kDebugMode) {
         debugPrint('📤 NotificationService: Cancelled all notifications');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ NotificationService: Failed to cancel all notifications: $e');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
     }
   }
@@ -454,10 +451,9 @@ class NotificationService {
   Future<List<PendingNotificationRequest>> getPendingNotifications() async {
     try {
       return await _plugin.pendingNotificationRequests();
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ NotificationService: Failed to get pending notifications: $e');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
       return [];
     }
@@ -469,10 +465,9 @@ class NotificationService {
       if (Platform.isAndroid) {
         return await _plugin.getActiveNotifications();
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ NotificationService: Failed to get active notifications: $e');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
     }
     return [];
@@ -507,10 +502,9 @@ class NotificationService {
           debugPrint('⚠️ NotificationService: No refresh callback registered');
         }
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '❌ NotificationService: Error during cleanup after expense addition: $e');
+        debugPrint('notification_service: Diagnostic output redacted');
       }
     }
   }
@@ -666,8 +660,7 @@ class NotificationService {
     final String? payload = notificationResponse.payload;
     final String? actionId = notificationResponse.actionId;
     if (kDebugMode) {
-      debugPrint(
-          '📤 NotificationService: Notification tapped with payload: $payload, action: $actionId');
+      debugPrint('NotificationService: Notification response received');
     }
 
     if (payload == null) return;
@@ -680,10 +673,9 @@ class NotificationService {
       if (type == 'expense_detected') {
         _handleExpenseNotificationResponse(actionId, payload);
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '📤 NotificationService: Error handling notification response: $e');
+        debugPrint('NotificationService: Error handling notification response');
       }
     }
   }
@@ -715,10 +707,9 @@ class NotificationService {
         // Clear the temporary storage
         clearStoredExpenseData(detectionId);
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint(
-            '📤 NotificationService: Error handling expense notification: $e');
+        debugPrint('NotificationService: Error handling expense notification');
       }
     }
   }
@@ -736,7 +727,8 @@ class NotificationService {
               'category': extractionResult.suggestedCategory,
               'paymentMethod': extractionResult.paymentMethod,
               'detectionId': detectionId,
-              'datetime': getStoredExpenseTimestamp(detectionId)?.toIso8601String(),
+              'datetime':
+                  getStoredExpenseTimestamp(detectionId)?.toIso8601String(),
             }
           : null;
 
@@ -750,9 +742,9 @@ class NotificationService {
         Routes.addExpense,
         arguments: arguments,
       );
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('Error navigating from notification: $e');
+        debugPrint('NotificationService: Error navigating from notification');
       }
     }
   }

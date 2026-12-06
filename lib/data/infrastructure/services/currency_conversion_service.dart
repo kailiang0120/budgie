@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/config/app_config.dart';
 
 class CurrencyConversionException implements Exception {
   final String fromCurrency;
@@ -11,7 +12,8 @@ class CurrencyConversionException implements Exception {
   const CurrencyConversionException(this.fromCurrency, this.toCurrency);
 
   @override
-  String toString() => 'No exchange rate available from $fromCurrency to $toCurrency';
+  String toString() =>
+      'No exchange rate available from $fromCurrency to $toCurrency';
 }
 
 class _BackendExchangeRates {
@@ -27,18 +29,17 @@ class CurrencyConversionService {
       : _client = client ?? http.Client(),
         _now = now ?? DateTime.now;
 
-  static const String _apiBaseUrl = String.fromEnvironment(
-    'BUDGIE_API_BASE_URL',
-    defaultValue: 'https://budgiefastapi.onrender.com',
-  );
-  static const String _apiVersion = String.fromEnvironment(
-    'BUDGIE_API_VERSION',
-    defaultValue: 'v1',
-  );
+  static const String _apiBaseUrl = AppConfig.apiBaseUrl;
+  static const String _apiVersion = AppConfig.apiVersion;
   static const String _cacheKey = 'exchange_rates_MYR';
   static const int _cacheExpirationHours = 6;
   static const List<String> _supportedCurrencies = [
-    'USD', 'EUR', 'SGD', 'CNY', 'AUD', 'IDR',
+    'USD',
+    'EUR',
+    'SGD',
+    'CNY',
+    'AUD',
+    'IDR',
   ];
 
   final http.Client _client;
@@ -53,15 +54,18 @@ class CurrencyConversionService {
       return _memoryRates!;
     }
     try {
-      final response = await _client
-          .get(Uri.parse('$_apiBaseUrl/$_apiVersion/exchange-rates'),
-              headers: const {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 10));
+      final response = await _client.get(
+          Uri.parse('$_apiBaseUrl/$_apiVersion/exchange-rates'),
+          headers: const {
+            'Accept': 'application/json'
+          }).timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) {
-        throw StateError('Exchange rate service returned ${response.statusCode}');
+        throw StateError(
+            'Exchange rate service returned ${response.statusCode}');
       }
       final parsed = _parseBackendResponse(response.body);
-      await _storeRates(parsed.rates, parsed.effectiveDate, stale: parsed.stale);
+      await _storeRates(parsed.rates, parsed.effectiveDate,
+          stale: parsed.stale);
       return _memoryRates ?? parsed.rates;
     } catch (_) {
       final cached = await _readCachedRates();
@@ -70,7 +74,8 @@ class CurrencyConversionService {
     }
   }
 
-  Future<double?> getExchangeRate(String fromCurrency, String toCurrency) async {
+  Future<double?> getExchangeRate(
+      String fromCurrency, String toCurrency) async {
     if (fromCurrency == toCurrency) return 1;
     final rates = await getExchangeRates();
     final from = fromCurrency.toUpperCase();
@@ -103,7 +108,8 @@ class CurrencyConversionService {
     }
   }
 
-  double _formatAmount(double amount) => double.parse(amount.toStringAsFixed(2));
+  double _formatAmount(double amount) =>
+      double.parse(amount.toStringAsFixed(2));
 
   bool get _hasFreshMemoryCache =>
       _memoryRates != null &&
@@ -131,7 +137,8 @@ class CurrencyConversionService {
     final date = DateTime.parse(data['effective_date'] as String);
     final today = DateTime(_now().year, _now().month, _now().day);
     if (date.isAfter(today) || today.difference(date).inDays > 7) {
-      throw const FormatException('Exchange rates are outside the usable date range');
+      throw const FormatException(
+          'Exchange rates are outside the usable date range');
     }
     return _BackendExchangeRates(rates, date, data['stale'] as bool);
   }
@@ -139,21 +146,25 @@ class CurrencyConversionService {
   Future<void> _storeRates(Map<String, double> rates, DateTime effectiveDate,
       {required bool stale}) async {
     final existing = await _readCachedRates();
-    if (existing != null && _effectiveDate != null &&
+    if (existing != null &&
+        _effectiveDate != null &&
         _effectiveDate!.isAfter(effectiveDate)) {
       return;
     }
     _memoryRates = rates;
     _cachedAt = _now();
-    _effectiveDate = DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day);
+    _effectiveDate =
+        DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day);
     _backendStale = stale;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_cacheKey, jsonEncode({
-      'rates': rates,
-      'effective_date': _effectiveDate!.toIso8601String().split('T').first,
-      'cached_at': _cachedAt!.toIso8601String(),
-      'stale': stale,
-    }));
+    await prefs.setString(
+        _cacheKey,
+        jsonEncode({
+          'rates': rates,
+          'effective_date': _effectiveDate!.toIso8601String().split('T').first,
+          'cached_at': _cachedAt!.toIso8601String(),
+          'stale': stale,
+        }));
   }
 
   Future<Map<String, double>?> _readCachedRates() async {
@@ -168,7 +179,8 @@ class CurrencyConversionService {
       final cachedAt = DateTime.parse(cache['cached_at'] as String);
       final effectiveDate = DateTime.parse(cache['effective_date'] as String);
       final today = DateTime(_now().year, _now().month, _now().day);
-      if (effectiveDate.isAfter(today) || today.difference(effectiveDate).inDays > 7) {
+      if (effectiveDate.isAfter(today) ||
+          today.difference(effectiveDate).inDays > 7) {
         return null;
       }
       final rates = (cache['rates'] as Map).map<String, double>((key, amount) {
@@ -190,14 +202,16 @@ class CurrencyConversionService {
   Future<bool> refreshRates({
     BuildContext? context,
     void Function(String message,
-            {bool isError, bool isLoading, bool isSuccess})? onStatus,
+            {bool isError, bool isLoading, bool isSuccess})?
+        onStatus,
   }) async {
     onStatus?.call('Updating exchange rates...', isLoading: true);
     try {
-      final response = await _client
-          .get(Uri.parse('$_apiBaseUrl/$_apiVersion/exchange-rates'),
-              headers: const {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 10));
+      final response = await _client.get(
+          Uri.parse('$_apiBaseUrl/$_apiVersion/exchange-rates'),
+          headers: const {
+            'Accept': 'application/json'
+          }).timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) throw StateError('Request failed');
       final parsed = _parseBackendResponse(response.body);
       if (parsed.stale) {

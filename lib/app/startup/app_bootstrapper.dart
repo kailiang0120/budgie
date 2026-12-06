@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/infrastructure/services/background_task_service.dart';
 import '../../data/infrastructure/services/notification_service.dart';
-import '../../data/infrastructure/services/permission_handler_service.dart';
 import '../../data/infrastructure/services/settings_service.dart';
 import '../../di/injection_container.dart' as di;
 import '../../domain/services/expense_extraction_service.dart';
@@ -17,7 +16,6 @@ import '../../presentation/viewmodels/theme_viewmodel.dart';
 
 /// Coordinates all synchronous and deferred application start-up work.
 class AppBootstrapper {
-
   /// Initializes the critical services that must be ready before the UI renders.
   Future<void> ensureCoreServices() async {
     if (kDebugMode) {
@@ -38,10 +36,10 @@ class AppBootstrapper {
       final settingsService = di.sl<SettingsService>();
       await settingsService.loadPersistedSettings();
 
-  _refreshThemeFromSettings();
-    } catch (e) {
+      _refreshThemeFromSettings();
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('?? SettingsService warmup error: $e');
+        debugPrint('app_bootstrapper: Diagnostic output redacted');
       }
     }
   }
@@ -52,9 +50,9 @@ class AppBootstrapper {
       if (kDebugMode) {
         debugPrint('? ThemeViewModel refreshed from settings');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('?? ThemeViewModel refresh error: $e');
+        debugPrint('app_bootstrapper: Diagnostic output redacted');
       }
     }
   }
@@ -77,9 +75,9 @@ class AppBootstrapper {
         if (kDebugMode) {
           debugPrint('? Essential services initialized');
         }
-      } catch (e) {
+      } catch (_) {
         if (kDebugMode) {
-          debugPrint('?? Essential services initialization error: $e');
+          debugPrint('app_bootstrapper: Diagnostic output redacted');
         }
       }
     }));
@@ -94,9 +92,9 @@ class AppBootstrapper {
         if (kDebugMode) {
           debugPrint('? Optional services initialized');
         }
-      } catch (e) {
+      } catch (_) {
         if (kDebugMode) {
-          debugPrint('?? Optional services initialization error: $e');
+          debugPrint('app_bootstrapper: Diagnostic output redacted');
         }
       }
     }));
@@ -111,18 +109,16 @@ class AppBootstrapper {
       }
 
       final settingsService = di.sl<SettingsService>();
-      final permissionHandler = di.sl<PermissionHandlerService>();
-
       if (Platform.isAndroid) {
         await Future.delayed(const Duration(milliseconds: 200));
       }
 
-      await settingsService.initialize(permissionHandler: permissionHandler);
+      await settingsService.initialize();
 
       _refreshThemeFromSettings();
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('?? SettingsService deferred initialization error: $e');
+        debugPrint('app_bootstrapper: Diagnostic output redacted');
       }
     }
   }
@@ -154,11 +150,9 @@ class AppBootstrapper {
               debugPrint('? Main: Expense extraction service initialized');
             }
           }
-        } catch (e) {
+        } catch (_) {
           if (kDebugMode) {
-            debugPrint(
-              '?? Main: Failed to initialize expense extraction service: $e',
-            );
+            debugPrint('app_bootstrapper: Diagnostic output redacted');
           }
         }
       } else if (kDebugMode) {
@@ -166,9 +160,9 @@ class AppBootstrapper {
           '?? Main: Expense extraction service skipped (notifications disabled)',
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('? Main: Failed to initialize notification services: $e');
+        debugPrint('app_bootstrapper: Diagnostic output redacted');
       }
     }
   }
@@ -189,13 +183,14 @@ class AppBootstrapper {
           if (kDebugMode) {
             debugPrint('? Main: ExpensesViewModel refreshed');
           }
-        } catch (e) {
+        } catch (_) {
           if (kDebugMode) {
-            debugPrint('?? Main: Failed to refresh ExpensesViewModel: $e');
+            debugPrint('app_bootstrapper: Diagnostic output redacted');
           }
         }
       } else if (kDebugMode) {
-        debugPrint('?? Main: ExpensesViewModel not registered, skipping refresh');
+        debugPrint(
+            '?? Main: ExpensesViewModel not registered, skipping refresh');
       }
 
       if (di.sl.isRegistered<BudgetViewModel>()) {
@@ -204,13 +199,11 @@ class AppBootstrapper {
           final monthId = '${now.year}-${now.month.toString().padLeft(2, '0')}';
           await di.sl<BudgetViewModel>().refreshBudget(monthId);
           if (kDebugMode) {
-            debugPrint(
-              '? Main: BudgetViewModel refreshed for month $monthId',
-            );
+            debugPrint('app_bootstrapper: Diagnostic output redacted');
           }
-        } catch (e) {
+        } catch (_) {
           if (kDebugMode) {
-            debugPrint('?? Main: Failed to refresh BudgetViewModel: $e');
+            debugPrint('app_bootstrapper: Diagnostic output redacted');
           }
         }
       } else if (kDebugMode) {
@@ -220,9 +213,9 @@ class AppBootstrapper {
       if (kDebugMode) {
         debugPrint('?? Main: App data refresh completed successfully');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('? Main: Error refreshing app data: $e');
+        debugPrint('app_bootstrapper: Diagnostic output redacted');
       }
     }
   }
@@ -232,19 +225,19 @@ class AppBootstrapper {
       final backgroundTaskService = di.sl<BackgroundTaskService>();
       await backgroundTaskService.scheduleRecurringExpenseTask();
 
-      Future.delayed(const Duration(seconds: 10), () {
-        di.sl<ProcessRecurringExpensesUseCase>().execute();
+      unawaited(Future.delayed(const Duration(seconds: 10), () {
+        unawaited(di.sl<ProcessRecurringExpensesUseCase>().execute());
         if (kDebugMode) {
           debugPrint('? Initial recurring expense processing completed');
         }
-      });
+      }));
 
       if (kDebugMode) {
         debugPrint('? Recurring expense service started');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('?? Recurring expense service error: $e');
+        debugPrint('app_bootstrapper: Diagnostic output redacted');
       }
     }
   }
@@ -265,9 +258,9 @@ class AppBootstrapper {
       } else if (kDebugMode) {
         debugPrint('?? Welcome screen will handle permissions on last page');
       }
-    } catch (e) {
+    } catch (_) {
       if (kDebugMode) {
-        debugPrint('?? Welcome status check error: $e');
+        debugPrint('app_bootstrapper: Diagnostic output redacted');
       }
     }
   }
