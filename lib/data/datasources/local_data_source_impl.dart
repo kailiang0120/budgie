@@ -150,12 +150,8 @@ class LocalDataSourceImpl implements LocalDataSource {
 
       categoriesMap.forEach((key, value) {
         if (value != null) {
-          try {
-            categories[key] =
-                domain.CategoryBudget.fromMap(Map<String, dynamic>.from(value));
-          } catch (e) {
-            debugPrint('📊 LocalDataSource: Error parsing category budget: $e');
-          }
+          categories[key] =
+              domain.CategoryBudget.fromMap(Map<String, dynamic>.from(value));
         }
       });
 
@@ -172,7 +168,7 @@ class LocalDataSourceImpl implements LocalDataSource {
       return budget;
     } catch (e) {
       debugPrint('📊 LocalDataSource: Error getting budget: $e');
-      return null;
+      rethrow;
     }
   }
 
@@ -309,13 +305,8 @@ class LocalDataSourceImpl implements LocalDataSource {
 
         categoriesMap.forEach((key, value) {
           if (value != null) {
-            try {
-              categories[key] = domain.CategoryBudget.fromMap(
-                  Map<String, dynamic>.from(value));
-            } catch (e) {
-              debugPrint(
-                  '📊 LocalDataSource: Error parsing category budget: $e');
-            }
+            categories[key] = domain.CategoryBudget.fromMap(
+                Map<String, dynamic>.from(value));
           }
         });
 
@@ -355,13 +346,8 @@ class LocalDataSourceImpl implements LocalDataSource {
 
         categoriesMap.forEach((key, value) {
           if (value != null) {
-            try {
-              categories[key] = domain.CategoryBudget.fromMap(
-                  Map<String, dynamic>.from(value));
-            } catch (e) {
-              debugPrint(
-                  '📊 LocalDataSource: Error parsing category budget: $e');
-            }
+            categories[key] = domain.CategoryBudget.fromMap(
+                Map<String, dynamic>.from(value));
           }
         });
 
@@ -446,7 +432,7 @@ class LocalDataSourceImpl implements LocalDataSource {
     } catch (e) {
       debugPrint(
           '📊 LocalDataSource: Error getting previous month budgets with savings: $e');
-      return [];
+      rethrow;
     }
   }
 }

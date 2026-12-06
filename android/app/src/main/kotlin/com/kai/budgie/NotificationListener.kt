@@ -25,6 +25,8 @@ class NotificationListener : NotificationListenerService() {
         // Add a notification to the pending queue
         fun addToPendingQueue(notification: Map<String, Any>) {
             synchronized(pendingNotifications) {
+                val eventId = notification["eventId"]
+                pendingNotifications.removeAll { it["eventId"] == eventId }
                 // If queue is full, remove oldest items
                 while (pendingNotifications.size >= MAX_QUEUE_SIZE) {
                     pendingNotifications.removeAt(0)
@@ -66,7 +68,7 @@ class NotificationListener : NotificationListenerService() {
                 pendingNotifications.forEach { data ->
                     try {
                         methodChannel?.invokeMethod("onNotificationReceived", data)
-                        Log.d(TAG, "Sent pending notification to Flutter: ${data["title"]} - ${data["content"]}")
+                        Log.d(TAG, "Sent pending notification to Flutter")
                     } catch (e: Exception) {
                         Log.e(TAG, "Error sending pending notification to Flutter", e)
                     }
@@ -135,14 +137,15 @@ class NotificationListener : NotificationListenerService() {
                 return
             }
 
-            Log.d(TAG, "🔔 Processing notification from $packageName: $title - $notificationContent")
+            Log.d(TAG, "Processing notification from $packageName")
 
             // Prepare data to send to Flutter
             val notificationData = hashMapOf<String, Any>(
                 "title" to title,
                 "content" to notificationContent,
                 "packageName" to packageName,
-                "timestamp" to System.currentTimeMillis()
+                "timestamp" to sbn.postTime,
+                "eventId" to "$packageName:${sbn.key}:${sbn.postTime}"
             )
 
             // Send to Flutter if channel is available, otherwise store for later
@@ -200,4 +203,4 @@ class NotificationListener : NotificationListenerService() {
         
         return systemPackages.contains(packageName) || packageName.startsWith("com.android.")
     }
-} 
+}

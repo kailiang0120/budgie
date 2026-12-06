@@ -150,9 +150,9 @@ class ReallocateBudgetUseCase {
       return currentBudget;
     }
 
-    final newCategories =
-        Map<String, CategoryBudget>.from(currentBudget.categories);
-    double totalReallocated = 0;
+    final newCategories = Map<String, CategoryBudget>.from(currentBudget.categories);
+    var savings = currentBudget.saving;
+    var totalReallocated = 0.0;
 
     for (final suggestion in highPrioritySuggestions) {
       final fromCategory = suggestion.fromCategory;
@@ -162,10 +162,8 @@ class ReallocateBudgetUseCase {
       debugPrint(
           '🔧 Processing: $fromCategory → $toCategory: ${amount.toStringAsFixed(2)}');
 
-      if (amount <= 0) {
-        debugPrint(
-            '⚠️ Skipping non-positive amount: ${amount.toStringAsFixed(2)}');
-        continue;
+      if (!amount.isFinite || amount <= 0) {
+        throw ReallocationException('Transfer amount must be finite and positive');
       }
 
       // Normalize category names for matching
@@ -175,11 +173,18 @@ class ReallocateBudgetUseCase {
       debugPrint(
           '🔧 Normalized: $normalizedFromCategory → $normalizedToCategory');
 
+      if (normalizedFromCategory == normalizedToCategory) {
+        throw ReallocationException('Transfer source and target must differ');
+      }
+
+      final fromIsSavings = _isSavings(normalizedFromCategory);
+      final toIsSavings = _isSavings(normalizedToCategory);
+      if (fromIsSavings && toIsSavings) {
+        throw ReallocationException('Transfer source and target must differ');
+      }
+
       // Handle transfers to/from saving
-      if (normalizedToCategory == 'saving' ||
-          normalizedToCategory == 'savings' ||
-          normalizedToCategory == 'emergency fund' ||
-          normalizedToCategory == 'house down payment') {
+      if (toIsSavings) {
         // Transfer from category to saving (reduce category budget allocation)
         final fromCategoryKey = _findCategoryKey(newCategories, fromCategory);
 
@@ -194,33 +199,29 @@ class ReallocateBudgetUseCase {
           }
 
           // Reduce budget allocation (this moves money back to savings)
-          final newBudgetAmount =
-              (fromCat.budget - amount).clamp(0.0, double.infinity);
+          final newBudgetAmount = fromCat.budget - amount;
 
           newCategories[fromCategoryKey] = CategoryBudget(
             budget: newBudgetAmount,
-            left: fromCat
-                .left, // Will be recalculated by budget calculation service
+            left: fromCat.left - amount,
           );
 
           totalReallocated += amount;
+          savings += amount;
           debugPrint(
               '💰 Reduced $fromCategory budget by ${amount.toStringAsFixed(2)} (moved to saving)');
         } else {
           debugPrint('⚠️ Category $fromCategory not found in budget');
         }
-      } else if (normalizedFromCategory == 'saving' ||
-          normalizedFromCategory == 'savings' ||
-          normalizedFromCategory == 'emergency fund' ||
-          normalizedFromCategory == 'house down payment') {
+      } else if (fromIsSavings) {
         // Transfer from saving to category (increase category budget allocation)
         final toCategoryKey = _findCategoryKey(newCategories, toCategory);
 
         if (toCategoryKey != null) {
           // Validate: Don't exceed available savings
-          if (currentBudget.saving < amount) {
+          if (savings < amount) {
             debugPrint(
-                '⚠️ Transfer amount ${amount.toStringAsFixed(2)} exceeds available savings ${currentBudget.saving.toStringAsFixed(2)}. Skipping.');
+                '⚠️ Transfer amount ${amount.toStringAsFixed(2)} exceeds available savings ${savings.toStringAsFixed(2)}. Skipping.');
             continue;
           }
 
@@ -228,11 +229,11 @@ class ReallocateBudgetUseCase {
 
           newCategories[toCategoryKey] = CategoryBudget(
             budget: toCat.budget + amount,
-            left: toCat
-                .left, // Will be recalculated by budget calculation service
+            left: toCat.left + amount,
           );
 
           totalReallocated += amount;
+          savings -= amount;
           debugPrint(
               '💰 Increased $toCategory budget by ${amount.toStringAsFixed(2)} (from saving)');
         } else {
@@ -259,14 +260,12 @@ class ReallocateBudgetUseCase {
 
           newCategories[fromCategoryKey] = CategoryBudget(
             budget: fromCat.budget - actualTransferAmount,
-            left: fromCat
-                .left, // Will be recalculated by budget calculation service
+            left: fromCat.left - amount,
           );
 
           newCategories[toCategoryKey] = CategoryBudget(
             budget: toCat.budget + actualTransferAmount,
-            left: toCat
-                .left, // Will be recalculated by budget calculation service
+            left: toCat.left + amount,
           );
 
           totalReallocated += actualTransferAmount;
@@ -286,19 +285,17 @@ class ReallocateBudgetUseCase {
       return currentBudget;
     }
 
-    // Calculate new saving amount (total budget - sum of category budgets)
-    final totalCategoryBudgets = newCategories.values
-        .fold(0.0, (sum, category) => sum + category.budget);
-    final newSaving = currentBudget.total - totalCategoryBudgets;
-
     debugPrint('🔧 Total reallocated: ${totalReallocated.toStringAsFixed(2)}');
-    debugPrint('🔧 New saving amount: ${newSaving.toStringAsFixed(2)}');
 
     return currentBudget.copyWith(
       categories: newCategories,
-      saving: newSaving,
+      saving: savings,
     );
   }
+
+  bool _isSavings(String? category) => const {
+        'saving', 'savings', 'emergency fund', 'house down payment',
+      }.contains(category);
 
   /// Get expenses for a specific month
   List<Expense> _getExpensesForMonth(List<Expense> expenses, String monthId) {

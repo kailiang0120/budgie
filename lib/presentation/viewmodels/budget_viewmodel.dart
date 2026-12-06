@@ -210,6 +210,7 @@ class BudgetViewModel extends ChangeNotifier {
       }
       errorMessage =
           'Failed to update budget with new currency: ${e.toString()}';
+      rethrow;
     } finally {
       isLoading = false;
       notifyListeners();

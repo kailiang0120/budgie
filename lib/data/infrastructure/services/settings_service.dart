@@ -18,22 +18,14 @@ class SettingsService extends ChangeNotifier {
   final String _allowNotificationKey = 'allow_notification';
   final String _autoBudgetKey = 'auto_budget';
 
-  final String _syncEnabledKey = 'sync_enabled';
   final String _currencyKey = 'user_currency';
-  final String _locationEnabledKey = 'location_enabled';
-  final String _cameraEnabledKey = 'camera_enabled';
-  final String _storageEnabledKey = 'storage_enabled';
   final String _biometricEnabledKey = 'biometric_enabled';
 
   // Settings values
   late String _theme;
   late bool _allowNotification;
   late bool _autoBudget;
-  late bool _syncEnabled;
   late String _currency;
-  late bool _locationEnabled;
-  late bool _cameraEnabled;
-  late bool _storageEnabled;
   late bool _biometricEnabled;
 
   // Services
@@ -45,11 +37,7 @@ class SettingsService extends ChangeNotifier {
   String get theme => _theme;
   bool get allowNotification => _allowNotification;
   bool get autoBudget => _autoBudget;
-  bool get syncEnabled => _syncEnabled;
   String get currency => _currency;
-  bool get locationEnabled => _locationEnabled;
-  bool get cameraEnabled => _cameraEnabled;
-  bool get storageEnabled => _storageEnabled;
   bool get biometricEnabled => _biometricEnabled;
 
   SettingsService() {
@@ -57,11 +45,7 @@ class SettingsService extends ChangeNotifier {
     _theme = 'light';
     _allowNotification = false;
     _autoBudget = false;
-    _syncEnabled = false;
     _currency = 'MYR';
-    _locationEnabled = false;
-    _cameraEnabled = false;
-    _storageEnabled = false;
     _biometricEnabled = false;
   }
 
@@ -77,10 +61,6 @@ class SettingsService extends ChangeNotifier {
         'settings': {
           'allowNotification': _allowNotification,
           'autoBudget': _autoBudget,
-          'syncEnabled': _syncEnabled,
-          'locationEnabled': _locationEnabled,
-          'cameraEnabled': _cameraEnabled,
-          'storageEnabled': _storageEnabled,
           'biometricEnabled': _biometricEnabled,
         },
       };
@@ -146,9 +126,7 @@ class SettingsService extends ChangeNotifier {
         }
       }
 
-      await _verifyPermissionSettings();
-
-      // Auto-start notification listener if setting is enabled
+// Auto-start notification listener if setting is enabled
       if (_allowNotification) {
         if (kDebugMode) {
           debugPrint(
@@ -181,66 +159,17 @@ class SettingsService extends ChangeNotifier {
       _theme = prefs.getString(_themeKey) ?? 'light';
       _allowNotification = prefs.getBool(_allowNotificationKey) ?? false;
       _autoBudget = prefs.getBool(_autoBudgetKey) ?? false;
-      _syncEnabled = prefs.getBool(_syncEnabledKey) ?? false;
       _currency = prefs.getString(_currencyKey) ?? 'MYR';
-      _locationEnabled = prefs.getBool(_locationEnabledKey) ?? false;
-      _cameraEnabled = prefs.getBool(_cameraEnabledKey) ?? false;
-      _storageEnabled = prefs.getBool(_storageEnabledKey) ?? false;
       _biometricEnabled = prefs.getBool(_biometricEnabledKey) ?? false;
 
       if (kDebugMode) {
         debugPrint(
-            '🔧 SettingsService: Loaded settings - theme=$_theme, currency=$_currency, allowNotification=$_allowNotification, autoBudget=$_autoBudget, syncEnabled=$_syncEnabled, locationEnabled=$_locationEnabled, cameraEnabled=$_cameraEnabled, storageEnabled=$_storageEnabled, biometricEnabled=$_biometricEnabled');
+            'Settings loaded');
       }
       _hasLoadedPersistedSettings = true;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('🔧 SettingsService: Error loading settings: $e');
-      }
-    }
-  }
-
-  Future<void> _verifyPermissionSettings() async {
-    if (_permissionHandler == null) return;
-    try {
-      // The notification permission check has been moved to _startNotificationListener
-      // to avoid race conditions on app startup. This method will now only
-      // verify other permissions if needed in the future.
-
-      if (_locationEnabled) {
-        final hasPermission = await _permissionHandler!.hasLocationPermission();
-        if (!hasPermission) {
-          if (kDebugMode) {
-            debugPrint(
-                '🔧 SettingsService: Location permission mismatch, updating setting');
-          }
-          await updateLocationSetting(false);
-        }
-      }
-      if (_cameraEnabled) {
-        final hasPermission = await _permissionHandler!.hasCameraPermission();
-        if (!hasPermission) {
-          if (kDebugMode) {
-            debugPrint(
-                '🔧 SettingsService: Camera permission mismatch, updating setting');
-          }
-          await updateCameraSetting(false);
-        }
-      }
-      if (_storageEnabled) {
-        final hasPermission = await _permissionHandler!.hasStoragePermission();
-        if (!hasPermission) {
-          if (kDebugMode) {
-            debugPrint(
-                '🔧 SettingsService: Storage permission mismatch, updating setting');
-          }
-          await updateStorageSetting(false);
-        }
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint(
-            '🔧 SettingsService: Error verifying permission settings: $e');
       }
     }
   }
@@ -263,8 +192,8 @@ class SettingsService extends ChangeNotifier {
   }
 
   Future<void> updateCurrency(String newCurrency) async {
+    final oldCurrency = _currency;
     try {
-      final oldCurrency = _currency;
       _currency = newCurrency;
       final prefs = await _getPrefs();
       await prefs.setString(_currencyKey, newCurrency);
@@ -277,7 +206,8 @@ class SettingsService extends ChangeNotifier {
       if (kDebugMode) {
         debugPrint('🔧 SettingsService: Error updating currency: $e');
       }
-      _currency = 'MYR';
+      _currency = oldCurrency;
+      rethrow;
     }
   }
 
@@ -382,106 +312,6 @@ class SettingsService extends ChangeNotifier {
     }
   }
 
-  Future<void> updateSyncSetting(bool enabled) async {
-    try {
-      _syncEnabled = enabled;
-      final prefs = await _getPrefs();
-      await prefs.setBool(_syncEnabledKey, enabled);
-      notifyListeners();
-      if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Sync setting updated to: $enabled');
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error updating sync setting: $e');
-      }
-    }
-  }
-
-  Future<bool> updateLocationSetting(bool enabled) async {
-    try {
-      if (enabled && _permissionHandler != null) {
-        final hasPermission = await _permissionHandler!.hasLocationPermission();
-        if (!hasPermission) {
-          if (kDebugMode) {
-            debugPrint(
-                '🔧 SettingsService: Cannot enable location without permission');
-          }
-          return false;
-        }
-      }
-      _locationEnabled = enabled;
-      final prefs = await _getPrefs();
-      await prefs.setBool(_locationEnabledKey, enabled);
-      notifyListeners();
-      if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Location setting updated to: $enabled');
-      }
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error updating location setting: $e');
-      }
-      return false;
-    }
-  }
-
-  Future<bool> updateCameraSetting(bool enabled) async {
-    try {
-      if (enabled && _permissionHandler != null) {
-        final hasPermission = await _permissionHandler!.hasCameraPermission();
-        if (!hasPermission) {
-          if (kDebugMode) {
-            debugPrint(
-                '🔧 SettingsService: Cannot enable camera without permission');
-          }
-          return false;
-        }
-      }
-      _cameraEnabled = enabled;
-      final prefs = await _getPrefs();
-      await prefs.setBool(_cameraEnabledKey, enabled);
-      notifyListeners();
-      if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Camera setting updated to: $enabled');
-      }
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error updating camera setting: $e');
-      }
-      return false;
-    }
-  }
-
-  Future<bool> updateStorageSetting(bool enabled) async {
-    try {
-      if (enabled && _permissionHandler != null) {
-        final hasPermission = await _permissionHandler!.hasStoragePermission();
-        if (!hasPermission) {
-          if (kDebugMode) {
-            debugPrint(
-                '🔧 SettingsService: Cannot enable storage without permission');
-          }
-          return false;
-        }
-      }
-      _storageEnabled = enabled;
-      final prefs = await _getPrefs();
-      await prefs.setBool(_storageEnabledKey, enabled);
-      notifyListeners();
-      if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Storage setting updated to: $enabled');
-      }
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('🔧 SettingsService: Error updating storage setting: $e');
-      }
-      return false;
-    }
-  }
-
   Future<void> updateBiometricSetting(bool enabled) async {
     try {
       _biometricEnabled = enabled;
@@ -570,12 +400,13 @@ class SettingsService extends ChangeNotifier {
 
       // Set up notification callback
       _notificationListenerService!
-          .setNotificationCallback((title, content, packageName) {
+          .setNotificationCallback((title, content, packageName, timestamp, eventId) {
         _notificationListenerService!.processNotificationWithHybridDetection(
           title: title,
           content: content,
           packageName: packageName,
-          timestamp: DateTime.now(),
+          timestamp: timestamp,
+          eventId: eventId,
         );
       });
 

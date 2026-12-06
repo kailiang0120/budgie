@@ -25,7 +25,8 @@ class NotificationListenerService {
   static const platform = MethodChannel('com.kai.budgie/notification_listener');
 
   // Callback for notification events
-  Function(String title, String content, String packageName)?
+  Function(String title, String content, String packageName, DateTime timestamp,
+      String eventId)?
       _onNotificationReceived;
   bool _isListening = false;
   bool _isInitialized = false;
@@ -69,15 +70,17 @@ class NotificationListenerService {
 
   /// Set callback for notification events
   void setNotificationCallback(
-      Function(String title, String content, String packageName) callback) {
-    _onNotificationReceived = (title, content, packageName) {
+      Function(String title, String content, String packageName,
+              DateTime timestamp, String eventId)
+          callback) {
+    _onNotificationReceived = (title, content, packageName, timestamp, eventId) {
       // Check if notifications are enabled before processing
       if (!SettingsService.notificationsEnabled) {
         debugPrint(
             '🔔 NotificationListenerService: Notifications are disabled in settings. Skipping processing.');
         return;
       }
-      callback(title, content, packageName);
+      callback(title, content, packageName, timestamp, eventId);
     };
     debugPrint('🔔 NotificationListenerService: Callback set');
   }
@@ -283,6 +286,7 @@ class NotificationListenerService {
     required String content,
     String? packageName,
     required DateTime timestamp,
+    required String eventId,
   }) async {
     // Check if notifications are enabled before processing
     if (!SettingsService.notificationsEnabled) {
@@ -311,9 +315,6 @@ class NotificationListenerService {
       if (kDebugMode) {
         debugPrint(
             '🔔 NotificationListener: Processing notification with hybrid detection');
-        debugPrint('📱 Package: $packageName');
-        debugPrint('📝 Title: "$title"');
-        debugPrint('📄 Content: "$content"');
       }
 
       // Only track performance in debug mode
@@ -328,6 +329,8 @@ class NotificationListenerService {
         content: content,
         source: packageName ?? 'unknown_source',
         packageName: packageName,
+        timestamp: timestamp,
+        eventId: eventId,
       );
 
       if (kDebugMode) {
@@ -336,14 +339,6 @@ class NotificationListenerService {
 
       if (extractionResult != null) {
         debugPrint('✅ NotificationListener: Expense detected and extracted!');
-        debugPrint(
-            '💰 Amount: ${extractionResult.amount} ${extractionResult.currency ?? 'MYR'}');
-        debugPrint('🏪 Merchant: ${extractionResult.merchantName}');
-        debugPrint('💳 Payment Method: ${extractionResult.paymentMethod}');
-        debugPrint(
-            '🏷️ Suggested Category: ${extractionResult.suggestedCategory}');
-        debugPrint(
-            '🎯 Confidence: ${(extractionResult.confidence * 100).toStringAsFixed(1)}%');
         if (kDebugMode && stopwatch != null) {
           debugPrint('⏱️ Processing Time: ${stopwatch.elapsedMilliseconds}ms');
         }
@@ -422,8 +417,6 @@ class NotificationListenerService {
           if (kDebugMode) {
             debugPrint(
                 '✅ Extraction: SUCCESS (${extractionStopwatch?.elapsedMilliseconds ?? 0}ms)');
-            debugPrint(
-                '💰 Details: ${extractionResult.amount} at ${extractionResult.merchantName}');
           }
         } else {
           if (kDebugMode) {
@@ -478,24 +471,28 @@ class NotificationListenerService {
   Future<void> _handleNotificationData(MethodCall call) async {
     if (call.method == 'onNotificationReceived') {
       final Map<dynamic, dynamic> data = call.arguments;
-      final packageName = data['packageName'] ?? '';
-      final title = data['title'] ?? '';
-      final content = data['content'] ?? '';
+      final packageName = data['packageName']?.toString() ?? '';
+      final title = data['title']?.toString() ?? '';
+      final content = data['content']?.toString() ?? '';
+      final rawTimestamp = data['timestamp'];
+      final timestamp = rawTimestamp is num
+          ? DateTime.fromMillisecondsSinceEpoch(rawTimestamp.toInt())
+          : DateTime.now();
+      final eventId = data['eventId']?.toString() ??
+          '$packageName:${timestamp.millisecondsSinceEpoch}';
 
       debugPrint(
           '🔔 NotificationListenerService: Raw notification received from $packageName');
 
       // Filter out system notifications and other irrelevant sources
-      if (_shouldIgnoreNotification(packageName, title, content)) {
-        debugPrint(
-            '🔔 NotificationListenerService: Ignoring filtered notification from $packageName - $title');
+        if (_shouldIgnoreNotification(packageName, title, content)) {
+          debugPrint('Ignoring filtered notification');
         return;
       }
 
       if (_onNotificationReceived != null) {
-        debugPrint(
-            '🔔 NotificationListenerService: Processing notification - $title: $content (from $packageName)');
-        _onNotificationReceived!(title, content, packageName);
+          debugPrint('Processing notification');
+        _onNotificationReceived!(title, content, packageName, timestamp, eventId);
       } else {
         debugPrint(
             '⚠️ NotificationListenerService: No callback set for notification processing');

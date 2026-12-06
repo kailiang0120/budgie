@@ -14,16 +14,22 @@ import '../../models/spending_behavior_models.dart';
 ///
 /// This service handles all communication with the BudgieAI FastAPI backend following clean architecture principles.
 /// It provides a centralized, type-safe way to interact with AI-powered services through RESTful APIs.
-class GeminiApiClient {
-  static final GeminiApiClient _instance = GeminiApiClient._internal();
-  factory GeminiApiClient() => _instance;
-  GeminiApiClient._internal();
+class BudgieApiClient {
+  static final BudgieApiClient _instance = BudgieApiClient._internal();
+  factory BudgieApiClient() => _instance;
+  BudgieApiClient._internal();
 
   //         ? 'http://10.0.2.2:8000'
   //         : 'http://localhost:8000'
 
-  static const String _baseUrl = 'https://budgiefastapi.onrender.com';
-  static const String _apiVersion = 'v1';
+  static const String _baseUrl = String.fromEnvironment(
+    'BUDGIE_API_BASE_URL',
+    defaultValue: 'https://budgiefastapi.onrender.com',
+  );
+  static const String _apiVersion = String.fromEnvironment(
+    'BUDGIE_API_VERSION',
+    defaultValue: 'v1',
+  );
   static const String _apiBaseUrl = '$_baseUrl/$_apiVersion';
 
   // Timeouts
@@ -44,11 +50,7 @@ class GeminiApiClient {
   }
 
   /// Initialize the HTTP client service
-  Future<void> initialize({
-    String? modelPreset,
-    Map<String, dynamic>? customConfig,
-    List<Map<String, dynamic>>? customSafetySettings,
-  }) async {
+  Future<void> initialize() async {
     if (_isInitialized) return;
 
     try {
@@ -95,17 +97,6 @@ class GeminiApiClient {
 
     if (headers != null) {
       defaultHeaders.addAll(headers);
-    }
-
-    // Log the request body in debug mode
-    if (kDebugMode && body != null) {
-      try {
-        final requestBodyJson =
-            const JsonEncoder.withIndent('  ').convert(body);
-        debugPrint('🤖 Request to $endpoint:\n$requestBodyJson');
-      } catch (e) {
-        debugPrint('🤖 Could not format request body for logging: $e');
-      }
     }
 
     http.Response response;
@@ -187,9 +178,7 @@ class GeminiApiClient {
     try {
       await _ensureInitialized();
 
-      debugPrint('🤖 BudgieApiClient: Extracting expense from notification...');
-      debugPrint(
-          '🤖 Notification content: "${request.title}: ${request.content}"');
+      debugPrint('BudgieApiClient: Extracting notification expense');
 
       // Use the structured request model directly
       final requestBody = request.toJson();
@@ -315,19 +304,6 @@ class GeminiApiClient {
         'spending_behavior': false,
       };
     }
-  }
-
-  /// Generate structured response (maintained for backward compatibility)
-  @Deprecated('Use specific endpoint methods instead')
-  Future<Map<String, dynamic>> generateStructuredResponse({
-    required String prompt,
-    required Map<String, dynamic> responseSchema,
-    List<dynamic>? additionalParts,
-    String? modelPreset,
-    Duration? timeout,
-  }) async {
-    throw UnsupportedError(
-        'generateStructuredResponse is deprecated. Use specific endpoint methods like extractExpenseFromNotification, analyzeBudgetReallocation, or analyzeSpendingBehavior instead.');
   }
 
   /// Check if the service is properly initialized

@@ -117,10 +117,6 @@ class AppConstants {
   static const String dailySpendingTitle = 'Daily Spending Pattern';
 
   /// Profile section titles
-  static const String dataManagementTitle = 'Data Management';
-  static const String syncDataTitle = 'Sync Data';
-  static const String refreshDataTitle = 'Refresh Data';
-  static const String exportDataTitle = 'Export Data';
 
   /// Text sizes - Using consistent sizes throughout the app
   static double textSizeXXSmall = 10.sp; // Very tiny text (increased from 8.sp)

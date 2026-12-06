@@ -64,12 +64,8 @@ class BudgetCalculationService {
 
       // Convert expense amount to budget currency if needed
       if (expense.currency != budgetCurrency) {
-        try {
-          convertedAmount = await _currencyService.convertCurrency(
-              expense.amount, expense.currency, budgetCurrency);
-        } catch (e) {
-          // Use original amount if conversion fails
-        }
+        convertedAmount = await _currencyService.convertCurrency(
+            expense.amount, expense.currency, budgetCurrency);
       }
 
       // Add the (converted) amount to category total

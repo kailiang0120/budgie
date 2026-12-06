@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
@@ -21,7 +20,6 @@ import '../presentation/viewmodels/budget_viewmodel.dart';
 import '../presentation/viewmodels/expenses_viewmodel.dart';
 import '../presentation/viewmodels/goals_viewmodel.dart';
 import '../presentation/viewmodels/theme_viewmodel.dart';
-import 'lifecycle/app_lifecycle_handler.dart';
 
 /// Root widget for the Budgie application.
 class BudgieApp extends StatefulWidget {
@@ -31,33 +29,15 @@ class BudgieApp extends StatefulWidget {
   State<BudgieApp> createState() => _BudgieAppState();
 }
 
-class _BudgieAppState extends State<BudgieApp> with WidgetsBindingObserver {
-  final AppLifecycleHandler _lifecycleHandler = AppLifecycleHandler();
-
+class _BudgieAppState extends State<BudgieApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        _lifecycleHandler.handleResume();
-        break;
-      case AppLifecycleState.detached:
-        _lifecycleHandler.handleDetached();
-        break;
-      default:
-        break;
-    }
   }
 
   @override
@@ -69,11 +49,6 @@ class _BudgieAppState extends State<BudgieApp> with WidgetsBindingObserver {
         minTextAdapt: true,
         splitScreenMode: true,
         builder: (context, _) {
-          if (kDebugMode) {
-            Future.delayed(const Duration(milliseconds: 500), () {
-              AppConstants.debugTextSizes();
-            });
-          }
           return _buildMaterialApp();
         },
       ),

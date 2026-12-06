@@ -8,7 +8,7 @@ import '../entities/user_behavior_profile.dart';
 import '../../data/models/spending_behavior_models.dart';
 import '../../data/models/exceptions.dart';
 import '../../data/infrastructure/network/connectivity_service.dart';
-import '../../data/infrastructure/services/gemini_api_client.dart';
+import '../../data/infrastructure/services/budgie_api_client.dart';
 
 /// Comprehensive service for analyzing user spending behavior and providing AI-driven insights
 ///
@@ -20,18 +20,19 @@ import '../../data/infrastructure/services/gemini_api_client.dart';
 /// - Personalized insights and alerts
 /// - Anomaly detection
 class SpendingBehaviorAnalysisService {
+  static const int minimumExpenseCount = 10;
   static final SpendingBehaviorAnalysisService _instance =
       SpendingBehaviorAnalysisService._internal();
   factory SpendingBehaviorAnalysisService() => _instance;
   SpendingBehaviorAnalysisService._internal();
 
   // Services
-  GeminiApiClient? _apiClient;
+  BudgieApiClient? _apiClient;
   ConnectivityService? _connectivityService;
   bool _isInitialized = false;
 
   /// Set the API client (for dependency injection)
-  void setGeminiApiClient(GeminiApiClient apiClient) {
+  void setBudgieApiClient(BudgieApiClient apiClient) {
     _apiClient = apiClient;
   }
 
@@ -82,12 +83,13 @@ class SpendingBehaviorAnalysisService {
     required List<Expense> historicalExpenses,
     required Budget currentBudget,
     required UserBehaviorProfile userProfile,
+    required DateTime asOfDate,
     List<FinancialGoal>? goals,
   }) async {
     try {
       await _ensureInitialized();
       await _checkConnectivity();
-      _validateInputData(historicalExpenses, currentBudget, userProfile);
+      _validateInputData(historicalExpenses, currentBudget, userProfile, asOfDate);
 
       debugPrint('💡 Starting comprehensive spending behavior analysis...');
 
@@ -95,6 +97,7 @@ class SpendingBehaviorAnalysisService {
         historicalExpenses,
         currentBudget,
         userProfile,
+        asOfDate,
         goals,
       );
 
@@ -146,6 +149,7 @@ class SpendingBehaviorAnalysisService {
     List<Expense> historicalExpenses,
     Budget currentBudget,
     UserBehaviorProfile userProfile,
+    DateTime asOfDate,
   ) {
     if (historicalExpenses.isEmpty) {
       throw AIApiException(
@@ -168,15 +172,17 @@ class SpendingBehaviorAnalysisService {
       );
     }
 
-    // Check if we have enough data for meaningful analysis (past 30 days)
-    final cutoffDate = DateTime.now().subtract(const Duration(days: 30));
+    // Check for enough expense data in the selected calendar month.
+    final endDate = DateTime(asOfDate.year, asOfDate.month, asOfDate.day + 1);
+    final monthStart = DateTime(asOfDate.year, asOfDate.month);
     final relevantExpenses = historicalExpenses
-        .where((expense) => expense.date.isAfter(cutoffDate))
+        .where((expense) => !expense.date.isBefore(monthStart) &&
+            expense.date.isBefore(endDate))
         .toList();
 
-    if (relevantExpenses.length < 5) {
+    if (relevantExpenses.length < minimumExpenseCount) {
       throw AIApiException(
-        'Not enough recent expense data for meaningful analysis (minimum 5 expenses required in the last 30 days)',
+        'Not enough expense data for meaningful analysis (minimum $minimumExpenseCount expenses in the selected month through ${asOfDate.toIso8601String().split('T').first})',
         code: 'INSUFFICIENT_RECENT_DATA',
       );
     }
@@ -186,12 +192,14 @@ class SpendingBehaviorAnalysisService {
     List<Expense> historicalExpenses,
     Budget currentBudget,
     UserBehaviorProfile userProfile,
+    DateTime asOfDate,
     List<FinancialGoal>? goals,
   ) {
-    // Filter expenses to the last 30 days for analysis
-    final cutoffDate = DateTime.now().subtract(const Duration(days: 30));
+    final endDate = DateTime(asOfDate.year, asOfDate.month, asOfDate.day + 1);
+    final monthStart = DateTime(asOfDate.year, asOfDate.month);
     final relevantExpenses = historicalExpenses
-        .where((expense) => expense.date.isAfter(cutoffDate))
+        .where((expense) => !expense.date.isBefore(monthStart) &&
+            expense.date.isBefore(endDate))
         .toList();
 
     // Sort by date for pattern analysis
@@ -200,7 +208,7 @@ class SpendingBehaviorAnalysisService {
     debugPrint('💡 [COMPREHENSIVE ANALYSIS DATA PREPARATION] ===============');
     debugPrint('💡 Total historical expenses: ${historicalExpenses.length}');
     debugPrint(
-        '💡 Relevant expenses (last 30 days): ${relevantExpenses.length}');
+        '💡 Relevant expenses (selected month): ${relevantExpenses.length}');
     debugPrint('💡 User profile complete: ${userProfile.isComplete}');
     debugPrint('💡 Financial goals: ${goals?.length ?? 0}');
     debugPrint(
@@ -215,7 +223,7 @@ class SpendingBehaviorAnalysisService {
       financialGoals:
           goals?.map((g) => AnalysisFinancialGoalData.fromGoal(g)).toList() ??
               [], // Ensure it's an empty list, not null
-      analysisDate: DateTime.now(),
+      analysisDate: asOfDate,
     );
   }
 

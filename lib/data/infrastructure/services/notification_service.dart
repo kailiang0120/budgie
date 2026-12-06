@@ -5,6 +5,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 import 'dart:io';
 import 'dart:convert';
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/expense_detection_models.dart';
 import 'package:budgie/core/constants/routes.dart';
@@ -24,11 +25,13 @@ class _TempExpenseData {
   final String detectionId;
   final ExpenseExtractionResult extractionResult;
   final DateTime timestamp;
+  final DateTime storedAt;
 
   _TempExpenseData({
     required this.detectionId,
     required this.extractionResult,
     required this.timestamp,
+    required this.storedAt,
   });
 }
 
@@ -44,7 +47,9 @@ class NotificationService {
 
   // Temporary storage for extracted expense data
   final Map<String, _TempExpenseData> _tempExpenseStorage = {};
-  static const Duration _tempStorageTimeout = Duration(hours: 1);
+  static const Duration _draftTimeout = Duration(days: 7);
+  static const int _maxStoredDrafts = 20;
+  static const String _draftStorageKey = 'pending_expense_drafts';
 
   // Plugin instance
   final FlutterLocalNotificationsPlugin _plugin =
@@ -67,6 +72,7 @@ class NotificationService {
     if (_isInitialized) return;
 
     try {
+      await _loadTempExpenseStorage();
       if (kDebugMode) {
         debugPrint('📤 NotificationService: Initializing...');
       }
@@ -153,6 +159,7 @@ class NotificationService {
   Future<bool> sendExpenseDetectedNotification({
     required String detectionId,
     required ExpenseExtractionResult extractionResult,
+    required DateTime timestamp,
   }) async {
     // Check if notifications are enabled before sending
     if (!SettingsService.notificationsEnabled) {
@@ -167,15 +174,18 @@ class NotificationService {
     }
 
     try {
+      if (_tempExpenseStorage.containsKey(detectionId)) return true;
       // Store the extracted data temporarily
       _tempExpenseStorage[detectionId] = _TempExpenseData(
         detectionId: detectionId,
         extractionResult: extractionResult,
-        timestamp: DateTime.now(),
+        timestamp: timestamp,
+        storedAt: DateTime.now(),
       );
 
       // Clean up old entries
       _cleanupTempStorage();
+      await _persistTempExpenseStorage();
 
       final payload = jsonEncode({
         'type': 'expense_detected',
@@ -230,8 +240,56 @@ class NotificationService {
   void _cleanupTempStorage() {
     final now = DateTime.now();
     _tempExpenseStorage.removeWhere((key, value) {
-      return now.difference(value.timestamp) > _tempStorageTimeout;
+      return now.difference(value.storedAt) > _draftTimeout;
     });
+  }
+
+  Future<void> _loadTempExpenseStorage() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_draftStorageKey);
+    if (raw == null) return;
+    try {
+      final entries = jsonDecode(raw) as List<dynamic>;
+      for (final entry in entries) {
+        final item = Map<String, dynamic>.from(entry as Map);
+        final storedAt = DateTime.parse(item['storedAt'] as String);
+        if (DateTime.now().difference(storedAt) > _draftTimeout) continue;
+        final id = item['detectionId'] as String;
+        _tempExpenseStorage[id] = _TempExpenseData(
+          detectionId: id,
+          extractionResult: ExpenseExtractionResult.fromJson(
+            Map<String, dynamic>.from(item['result'] as Map),
+          ),
+          timestamp: DateTime.parse(item['timestamp'] as String),
+          storedAt: storedAt,
+        );
+      }
+      _cleanupTempStorage();
+      await _persistTempExpenseStorage();
+    } catch (_) {
+      _tempExpenseStorage.clear();
+      await prefs.remove(_draftStorageKey);
+    }
+  }
+
+  Future<void> _persistTempExpenseStorage() async {
+    final drafts = _tempExpenseStorage.values
+        .toList()
+      ..sort((a, b) => a.storedAt.compareTo(b.storedAt));
+    while (drafts.length > _maxStoredDrafts) {
+      final oldest = drafts.removeAt(0);
+      _tempExpenseStorage.remove(oldest.detectionId);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _draftStorageKey,
+      jsonEncode(drafts.map((item) => {
+            'detectionId': item.detectionId,
+            'result': item.extractionResult.toJson(),
+            'timestamp': item.timestamp.toIso8601String(),
+            'storedAt': item.storedAt.toIso8601String(),
+          }).toList()),
+    );
   }
 
   /// Get stored expense data by detection ID
@@ -239,8 +297,7 @@ class NotificationService {
     final tempData = _tempExpenseStorage[detectionId];
     if (tempData != null) {
       // Check if data is still valid
-      if (DateTime.now().difference(tempData.timestamp) <=
-          _tempStorageTimeout) {
+      if (DateTime.now().difference(tempData.storedAt) <= _draftTimeout) {
         return tempData.extractionResult;
       } else {
         // Remove expired data
@@ -250,9 +307,13 @@ class NotificationService {
     return null;
   }
 
+  DateTime? getStoredExpenseTimestamp(String detectionId) =>
+      _tempExpenseStorage[detectionId]?.timestamp;
+
   /// Clear stored expense data by detection ID
   void clearStoredExpenseData(String detectionId) {
     _tempExpenseStorage.remove(detectionId);
+    unawaited(_persistTempExpenseStorage());
     if (kDebugMode) {
       debugPrint(
           '📤 NotificationService: Cleared stored data for detection ID: $detectionId');
@@ -675,6 +736,7 @@ class NotificationService {
               'category': extractionResult.suggestedCategory,
               'paymentMethod': extractionResult.paymentMethod,
               'detectionId': detectionId,
+              'datetime': getStoredExpenseTimestamp(detectionId)?.toIso8601String(),
             }
           : null;
 

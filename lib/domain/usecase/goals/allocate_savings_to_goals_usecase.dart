@@ -1,363 +1,184 @@
-import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../data/local/database/app_database.dart';
+import '../../entities/budget.dart';
+import '../../entities/category.dart' as category;
 import '../../entities/expense.dart';
-import '../../entities/category.dart' as domain_category;
-import '../../entities/budget.dart' as domain;
-import '../../repositories/goals_repository.dart';
 import '../../repositories/budget_repository.dart';
 import '../../repositories/expenses_repository.dart';
+import '../../repositories/goals_repository.dart';
 import '../../services/goal_funding_service.dart';
 
-/// Use case for allocating available savings to financial goals
+/// Funds goals from previous months' MYR savings in one database transaction.
 class AllocateSavingsToGoalsUseCase {
-  final GoalsRepository _goalsRepository;
-  final BudgetRepository _budgetRepository;
-  final ExpensesRepository _expensesRepository;
-  final GoalFundingService _fundingService;
-  final Uuid _uuid = const Uuid();
-
   AllocateSavingsToGoalsUseCase({
     required GoalsRepository goalsRepository,
     required BudgetRepository budgetRepository,
     required ExpensesRepository expensesRepository,
     required GoalFundingService fundingService,
+    required AppDatabase database,
   })  : _goalsRepository = goalsRepository,
         _budgetRepository = budgetRepository,
         _expensesRepository = expensesRepository,
-        _fundingService = fundingService;
+        _fundingService = fundingService,
+        _database = database;
 
-  /// Execute the allocation of savings to goals
-  /// Returns a map of goal IDs to the amount allocated to each
-  Future<Map<String, double>> execute() async {
-    try {
-      debugPrint('🎯 AllocateSavingsUseCase: Starting savings allocation...');
+  final GoalsRepository _goalsRepository;
+  final BudgetRepository _budgetRepository;
+  final ExpensesRepository _expensesRepository;
+  final GoalFundingService _fundingService;
+  final AppDatabase _database;
+  final Uuid _uuid = const Uuid();
 
-      // Get active goals
-      final activeGoals = await _goalsRepository.getActiveGoals();
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Found ${activeGoals.length} active goals');
+  Future<Map<String, double>> execute() => _allocate();
 
-      if (activeGoals.isEmpty) {
-        debugPrint('🎯 AllocateSavingsUseCase: No active goals to fund');
-        return {};
+  Future<Map<String, double>> executeCustom(double amount) =>
+      _allocate(customAmount: amount);
+
+  Future<Map<String, double>> _allocate({double? customAmount}) async {
+    return _database.transaction(() async {
+      final goals = await _goalsRepository.getActiveGoals();
+      if (goals.isEmpty) return <String, double>{};
+
+      final budgets = await _budgetRepository.getPreviousMonthBudgetsWithSavings();
+      if (budgets.any((entry) => entry.budget.currency != 'MYR')) {
+        throw StateError('Goal funding currently supports MYR budgets only');
       }
-
-      // Get available savings from all budget months
-      final availableSavings = await _getAvailableSavings();
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Available savings: RM $availableSavings');
-
-      if (availableSavings <= 0) {
-        debugPrint(
-            '🎯 AllocateSavingsUseCase: No savings available to allocate');
-        return {};
-      }
-
-      // Calculate funding distribution
-      final distribution = _fundingService.calculateFundingDistribution(
-        activeGoals: activeGoals,
-        availableSavings: availableSavings,
+      final savingsCents = budgets.fold<int>(
+        0,
+        (sum, entry) => sum + _toCents(entry.budget.saving),
       );
+      final available = savingsCents / 100;
+      if (customAmount != null &&
+          (!customAmount.isFinite || customAmount <= 0 ||
+              _toCents(customAmount) > savingsCents)) {
+        throw StateError('Funding amount must be positive and within available savings');
+      }
+      if (available <= 0) return <String, double>{};
 
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Distribution calculated: $distribution');
+      final requested = customAmount == null
+          ? available
+          : _toCents(customAmount) / 100;
+      final rawDistribution = _fundingService.calculateFundingDistribution(
+        activeGoals: goals,
+        availableSavings: requested,
+      );
+      final distribution = _roundedDistribution(rawDistribution, requested);
+      final totalCents = distribution.values.fold<int>(
+        0,
+        (sum, amount) => sum + _toCents(amount),
+      );
+      if (totalCents == 0) return <String, double>{};
+      if (budgets.isEmpty || savingsCents < totalCents) {
+        throw StateError('Insufficient saved budget for goal funding');
+      }
 
-      // Calculate total amount being allocated
-      final totalAllocated =
-          distribution.values.fold(0.0, (sum, amount) => sum + amount);
-
-      // Apply the funding to each goal
+      final goalsById = {for (final goal in goals) goal.id: goal};
       for (final entry in distribution.entries) {
-        final goalId = entry.key;
-        final amount = entry.value;
-
-        if (amount > 0) {
-          final goal = activeGoals.firstWhere((g) => g.id == goalId);
-          final newAmount = goal.currentAmount + amount;
-
-          // Update the goal with new amount
-          final updatedGoal = goal.copyWithNewAmount(newAmount);
-          await _goalsRepository.updateGoal(updatedGoal);
-
-          debugPrint(
-              '🎯 AllocateSavingsUseCase: Added RM $amount to goal "${goal.title}"');
-        }
+        final goal = goalsById[entry.key];
+        if (goal == null) throw StateError('Funding plan contains an unknown goal');
+        await _goalsRepository.updateGoal(
+          goal.copyWithNewAmount(goal.currentAmount + entry.value),
+        );
       }
 
-      // Create expense entries for goal funding and update budgets
-      if (totalAllocated > 0) {
-        await _createGoalFundingExpensesAndUpdateBudgets(totalAllocated);
-      }
-
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Savings allocation completed successfully');
-      return distribution;
-    } catch (e) {
-      debugPrint('🎯 AllocateSavingsUseCase: Error allocating savings: $e');
-      rethrow;
-    }
-  }
-
-  /// Get the savings amount from available budget months
-  Future<double> _getAvailableSavings() async {
-    try {
-      // Get budgets from previous months only that have available savings
-      final budgetsWithSavings =
-          await _budgetRepository.getPreviousMonthBudgetsWithSavings();
-
-      double totalSavings = 0.0;
-      for (final budgetWithMonth in budgetsWithSavings) {
-        // Use the saving field (unallocated budget) instead of left field
-        totalSavings += budgetWithMonth.budget.saving;
-      }
-
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Found ${budgetsWithSavings.length} previous months with savings, total: RM $totalSavings');
-      return totalSavings;
-    } catch (e) {
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Error getting available savings: $e');
-      return 0;
-    }
-  }
-
-  /// Get budgets with available savings for funding
-  Future<List<BudgetWithMonth>> _getBudgetsWithSavings() async {
-    try {
-      return await _budgetRepository.getPreviousMonthBudgetsWithSavings();
-    } catch (e) {
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Error getting budgets with savings: $e');
-      return [];
-    }
-  }
-
-  /// Preview the funding distribution without actually applying it
-  Future<Map<String, double>> previewDistribution() async {
-    try {
-      final activeGoals = await _goalsRepository.getActiveGoals();
-      final availableSavings = await _getAvailableSavings();
-
-      if (activeGoals.isEmpty || availableSavings <= 0) {
-        return {};
-      }
-
-      return _fundingService.calculateFundingDistribution(
-        activeGoals: activeGoals,
-        availableSavings: availableSavings,
-      );
-    } catch (e) {
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Error previewing distribution: $e');
-      return {};
-    }
-  }
-
-  /// Preview custom funding distribution with specified amount
-  Future<Map<String, double>> previewCustomDistribution(
-      double customAmount) async {
-    try {
-      final activeGoals = await _goalsRepository.getActiveGoals();
-      final availableSavings = await _getAvailableSavings();
-
-      if (activeGoals.isEmpty ||
-          customAmount <= 0 ||
-          customAmount > availableSavings) {
-        return {};
-      }
-
-      return _fundingService.calculateFundingDistribution(
-        activeGoals: activeGoals,
-        availableSavings: customAmount,
-      );
-    } catch (e) {
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Error previewing custom distribution: $e');
-      return {};
-    }
-  }
-
-  /// Execute custom allocation with specific amount
-  Future<Map<String, double>> executeCustom(double customAmount) async {
-    try {
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Starting custom savings allocation of RM $customAmount...');
-
-      // Get active goals
-      final activeGoals = await _goalsRepository.getActiveGoals();
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Found ${activeGoals.length} active goals');
-
-      if (activeGoals.isEmpty) {
-        debugPrint('🎯 AllocateSavingsUseCase: No active goals to fund');
-        return {};
-      }
-
-      // Validate custom amount against available savings
-      final availableSavings = await _getAvailableSavings();
-      if (customAmount <= 0 || customAmount > availableSavings) {
-        debugPrint(
-            '🎯 AllocateSavingsUseCase: Invalid custom amount: RM $customAmount (available: RM $availableSavings)');
-        return {};
-      }
-
-      // Calculate funding distribution with custom amount
-      final distribution = _fundingService.calculateFundingDistribution(
-        activeGoals: activeGoals,
-        availableSavings: customAmount,
-      );
-
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Custom distribution calculated: $distribution');
-
-      // Calculate total amount being allocated
-      final totalAllocated =
-          distribution.values.fold(0.0, (sum, amount) => sum + amount);
-
-      // Apply the funding to each goal
-      for (final entry in distribution.entries) {
-        final goalId = entry.key;
-        final amount = entry.value;
-
-        if (amount > 0) {
-          final goal = activeGoals.firstWhere((g) => g.id == goalId);
-          final newAmount = goal.currentAmount + amount;
-
-          // Update the goal with new amount
-          final updatedGoal = goal.copyWithNewAmount(newAmount);
-          await _goalsRepository.updateGoal(updatedGoal);
-
-          debugPrint(
-              '🎯 AllocateSavingsUseCase: Added RM $amount to goal "${goal.title}"');
-        }
-      }
-
-      // Create expense entries for goal funding and update budgets
-      if (totalAllocated > 0) {
-        await _createGoalFundingExpensesAndUpdateBudgets(totalAllocated);
-      }
-
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Custom savings allocation completed successfully');
-      return distribution;
-    } catch (e) {
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Error allocating custom savings: $e');
-      rethrow;
-    }
-  }
-
-  /// Get available savings amount without allocating
-  Future<double> getAvailableSavings() async {
-    return await _getAvailableSavings();
-  }
-
-  /// Create expense entries for goal funding and update budgets
-  Future<void> _createGoalFundingExpensesAndUpdateBudgets(
-      double totalAmount) async {
-    try {
-      // Get budgets with savings to distribute the expense across months
-      final budgetsWithSavings = await _getBudgetsWithSavings();
-
-      if (budgetsWithSavings.isEmpty) {
-        debugPrint('🎯 AllocateSavingsUseCase: No budgets with savings found');
-        return;
-      }
-
-      // Calculate total available savings
-      double totalAvailableSavings = 0.0;
-      for (final budgetWithMonth in budgetsWithSavings) {
-        totalAvailableSavings += budgetWithMonth.budget.saving;
-      }
-
-      // Distribute expenses proportionally across months
-      for (final budgetWithMonth in budgetsWithSavings) {
-        final monthSavings = budgetWithMonth.budget.saving;
-        final proportionalAmount =
-            (monthSavings / totalAvailableSavings) * totalAmount;
-
-        if (proportionalAmount > 0) {
-          // Create expense on the last day of the savings month
-          final expenseDate = _getLastDayOfMonth(budgetWithMonth.monthId);
-
-          final expense = Expense(
-            id: _uuid.v4(),
-            remark: 'Goals funding',
-            amount: double.parse(proportionalAmount.toStringAsFixed(2)),
-            date: expenseDate,
-            category: domain_category.Category.others,
-            method: PaymentMethod.other,
-            description: 'Automatic allocation of savings to financial goals',
-            currency: 'MYR',
+      var remainingCents = totalCents;
+      for (final entry in budgets) {
+        if (remainingCents == 0) break;
+        final savedCents = _toCents(entry.budget.saving);
+        final spentCents = savedCents < remainingCents ? savedCents : remainingCents;
+        if (spentCents <= 0) continue;
+        final spent = spentCents / 100;
+        final others = entry.budget.categories[category.Category.others.id];
+        final updatedCategories = Map<String, CategoryBudget>.from(entry.budget.categories)
+          ..[category.Category.others.id] = CategoryBudget(
+            budget: (others?.budget ?? 0) + spent,
+            left: others?.left ?? 0,
           );
-
-          await _expensesRepository.addExpense(expense);
-
-          // Update budget to reallocate the savings to "others" category
-          await _reallocateBudgetToOthers(
-              budgetWithMonth.monthId, proportionalAmount);
-
-          debugPrint(
-              '🎯 AllocateSavingsUseCase: Created goal funding expense of RM ${proportionalAmount.toStringAsFixed(2)} for month ${budgetWithMonth.monthId}');
-        }
+        await _budgetRepository.setBudget(
+          entry.monthId,
+          entry.budget.copyWith(
+            categories: updatedCategories,
+            saving: entry.budget.saving - spent,
+            left: entry.budget.left - spent,
+          ),
+        );
+        await _expensesRepository.addExpense(Expense(
+          id: _uuid.v4(),
+          remark: 'Goals funding',
+          amount: spent,
+          date: _lastDayOfMonth(entry.monthId),
+          category: category.Category.others,
+          method: PaymentMethod.other,
+          description: 'Savings allocated to financial goals',
+          currency: 'MYR',
+        ));
+        remainingCents -= spentCents;
       }
-    } catch (e) {
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Error creating goal funding expenses: $e');
-      // Don't rethrow - goal funding should still succeed even if expense creation fails
-    }
+      if (remainingCents != 0) {
+        throw StateError('Unable to apply the full goal funding amount');
+      }
+      return distribution;
+    });
   }
 
-  /// Get the last day of a month from monthId (format: YYYY-MM)
-  DateTime _getLastDayOfMonth(String monthId) {
+  Map<String, double> _roundedDistribution(
+      Map<String, double> raw, double requested) {
+    var remainingCents = _toCents(requested);
+    final result = <String, double>{};
+    for (final entry in raw.entries) {
+      if (!entry.value.isFinite || entry.value < 0) {
+        throw StateError('Invalid goal funding amount');
+      }
+      final cents = _toCents(entry.value);
+      final accepted = cents < remainingCents ? cents : remainingCents;
+      if (accepted > 0) result[entry.key] = accepted / 100;
+      remainingCents -= accepted;
+    }
+    return result;
+  }
+
+  int _toCents(double amount) => (amount * 100).round();
+
+  DateTime _lastDayOfMonth(String monthId) {
     final parts = monthId.split('-');
-    final year = int.parse(parts[0]);
-    final month = int.parse(parts[1]);
-
-    // Get the first day of the next month, then subtract one day
-    final nextMonth = DateTime(year, month + 1, 1);
-    return nextMonth.subtract(const Duration(days: 1));
+    if (parts.length != 2) throw FormatException('Invalid month: $monthId');
+    return DateTime(int.parse(parts[0]), int.parse(parts[1]) + 1, 0);
   }
 
-  /// Reallocate unallocated budget to "others" category
-  Future<void> _reallocateBudgetToOthers(String monthId, double amount) async {
-    try {
-      final budget = await _budgetRepository.getBudget(monthId);
-      if (budget == null) {
-        debugPrint(
-            '🎯 AllocateSavingsUseCase: Budget not found for month $monthId');
-        return;
-      }
-
-      // Get or create "others" category budget
-      const othersCategory = domain_category.Category.others;
-      final currentOthersAmount =
-          budget.categories[othersCategory.id]?.budget ?? 0.0;
-      final newOthersAmount = currentOthersAmount + amount;
-
-      // Update the budget
-      final updatedCategories =
-          Map<String, domain.CategoryBudget>.from(budget.categories);
-      updatedCategories[othersCategory.id] = domain.CategoryBudget(
-        budget: newOthersAmount,
-        left: budget.categories[othersCategory.id]?.left ?? 0.0,
-      );
-
-      final updatedBudget = domain.Budget(
-        total: budget.total,
-        left: budget.left, // Keep left unchanged
-        categories: updatedCategories,
-        saving: budget.saving - amount, // Reduce the saving amount
-        currency: budget.currency,
-      );
-
-      await _budgetRepository.setBudget(monthId, updatedBudget);
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Reallocated RM ${amount.toStringAsFixed(2)} to others category for month $monthId');
-    } catch (e) {
-      debugPrint(
-          '🎯 AllocateSavingsUseCase: Error reallocating budget to others: $e');
+  Future<double> getAvailableSavings() async {
+    final budgets = await _budgetRepository.getPreviousMonthBudgetsWithSavings();
+    if (budgets.any((entry) => entry.budget.currency != 'MYR')) {
+      throw StateError('Goal funding currently supports MYR budgets only');
     }
+    return budgets.fold<double>(
+      0,
+      (sum, entry) => sum + entry.budget.saving,
+    );
+  }
+
+  Future<Map<String, double>> previewDistribution() async {
+    final goals = await _goalsRepository.getActiveGoals();
+    final available = await getAvailableSavings();
+    if (goals.isEmpty || available <= 0) return {};
+    final distribution = _fundingService.calculateFundingDistribution(
+      activeGoals: goals,
+      availableSavings: available,
+    );
+    return _roundedDistribution(distribution, available);
+  }
+
+  Future<Map<String, double>> previewCustomDistribution(double amount) async {
+    final available = await getAvailableSavings();
+    if (!amount.isFinite || amount <= 0 || amount > available) {
+      throw StateError('Funding amount must be positive and within available savings');
+    }
+    final goals = await _goalsRepository.getActiveGoals();
+    if (goals.isEmpty) return {};
+    final distribution = _fundingService.calculateFundingDistribution(
+      activeGoals: goals,
+      availableSavings: amount,
+    );
+    return _roundedDistribution(distribution, amount);
   }
 }

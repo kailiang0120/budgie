@@ -10,8 +10,9 @@ import '../repositories/analysis_repository.dart';
 import '../../data/models/budget_reallocation_models.dart';
 import '../../data/models/spending_behavior_models.dart';
 import '../../data/infrastructure/errors/app_error.dart';
-import '../../data/infrastructure/services/gemini_api_client.dart';
+import '../../data/infrastructure/services/budgie_api_client.dart';
 import '../../data/infrastructure/services/settings_service.dart';
+import '../usecase/budget/reallocate_budget_usecase.dart';
 
 /// Service for intelligent budget reallocation using AI analysis.
 ///
@@ -23,8 +24,9 @@ class BudgetReallocationService {
   final UserBehaviorRepository _userBehaviorRepository;
   final GoalsRepository _goalsRepository;
   final AnalysisRepository _analysisRepository;
-  final GeminiApiClient _apiClient;
+  final BudgieApiClient _apiClient;
   final SettingsService _settingsService;
+  final ReallocateBudgetUseCase _reallocateBudgetUseCase;
 
   BudgetReallocationService({
     required BudgetRepository budgetRepository,
@@ -32,15 +34,17 @@ class BudgetReallocationService {
     required UserBehaviorRepository userBehaviorRepository,
     required GoalsRepository goalsRepository,
     required AnalysisRepository analysisRepository,
-    required GeminiApiClient geminiApiClient,
+    required BudgieApiClient budgieApiClient,
     required SettingsService settingsService,
+    required ReallocateBudgetUseCase reallocateBudgetUseCase,
   })  : _budgetRepository = budgetRepository,
         _expensesRepository = expensesRepository,
         _userBehaviorRepository = userBehaviorRepository,
         _goalsRepository = goalsRepository,
         _analysisRepository = analysisRepository,
-        _apiClient = geminiApiClient,
-        _settingsService = settingsService;
+        _apiClient = budgieApiClient,
+        _settingsService = settingsService,
+        _reallocateBudgetUseCase = reallocateBudgetUseCase;
 
   /// Analyze and reallocate budget for the given month.
   /// Returns the updated budget with AI-recommended reallocations applied.
@@ -150,14 +154,17 @@ class BudgetReallocationService {
 
     // 4. Fetch historical expenses for the last 10 days
     final allExpenses = await _expensesRepository.getExpenses();
-    final toDate = DateTime.now();
-    final fromDate = toDate.subtract(const Duration(days: 10));
+    final monthParts = monthId.split('-');
+    final fromDate = DateTime(int.parse(monthParts[0]), int.parse(monthParts[1]));
+    final nextMonth = DateTime(fromDate.year, fromDate.month + 1);
+    final now = DateTime.now();
+    final toDate = now.isBefore(nextMonth) ? now : nextMonth;
     final recentExpenses = allExpenses
-        .where((e) => e.date.isAfter(fromDate) && e.date.isBefore(toDate))
+        .where((e) => !e.date.isBefore(fromDate) && e.date.isBefore(toDate))
         .toList();
 
     debugPrint(
-        '💰 Found ${recentExpenses.length} recent expenses (last 10 days)');
+        '💰 Found ${recentExpenses.length} expenses for selected month');
     if (recentExpenses.isNotEmpty) {
       final totalAmount = recentExpenses.fold(0.0, (sum, e) => sum + e.amount);
       debugPrint(
@@ -290,162 +297,11 @@ class BudgetReallocationService {
     BudgetReallocationResponse response,
     String monthId,
   ) async {
-    debugPrint('🔧 Applying ${response.suggestions.length} recommendations');
-
-    if (response.suggestions.isEmpty) {
-      debugPrint('📊 No applicable recommendations found');
-      return currentBudget;
-    }
-
-    // Filter to only process High priority suggestions
-    final highPrioritySuggestions = response.suggestions
-        .where((suggestion) => suggestion.criticality.toLowerCase() == 'high')
-        .toList();
-
-    debugPrint(
-        '🔧 High priority suggestions: ${highPrioritySuggestions.length}');
-
-    if (highPrioritySuggestions.isEmpty) {
-      debugPrint('📊 No high priority recommendations to apply');
-      return currentBudget;
-    }
-
-    final newCategories =
-        Map<String, CategoryBudget>.from(currentBudget.categories);
-    double totalReallocated = 0;
-
-    for (final recommendation in highPrioritySuggestions) {
-      final transferAmount = recommendation.amount;
-
-      debugPrint(
-          '🔧 Processing: ${recommendation.fromCategory} → ${recommendation.toCategory}: ${transferAmount.toStringAsFixed(2)} (${recommendation.criticality})');
-
-      if (transferAmount <= 0) {
-        debugPrint(
-            '⚠️ Skipping non-positive transfer: ${transferAmount.toStringAsFixed(2)}');
-        continue;
-      }
-
-      // Handle transfers to/from savings
-      if (recommendation.toCategory.toLowerCase() == 'savings' ||
-          recommendation.toCategory.toLowerCase() == 'saving') {
-        // Transfer from category to savings (unallocate budget)
-        final fromCat = newCategories[recommendation.fromCategory];
-        if (fromCat != null) {
-          // Validate: Do not allow transfer to exceed available amount in category
-          if (fromCat.left < transferAmount) {
-            debugPrint(
-                '⚠️ Transfer amount ${transferAmount.toStringAsFixed(2)} exceeds available ${fromCat.left.toStringAsFixed(2)} in ${recommendation.fromCategory}. Skipping.');
-            continue;
-          }
-
-          // Reduce budget allocation (this moves money back to savings)
-          final newBudgetAmount =
-              (fromCat.budget - transferAmount).clamp(0.0, double.infinity);
-
-          newCategories[recommendation.fromCategory] = CategoryBudget(
-            budget: newBudgetAmount,
-            left: fromCat.left, // Keep remaining amount unchanged for now
-          );
-
-          debugPrint(
-              '💰 Unallocated ${transferAmount.toStringAsFixed(2)} from ${recommendation.fromCategory} to savings');
-        } else {
-          debugPrint(
-              '⚠️ Category ${recommendation.fromCategory} not found in budget');
-        }
-      } else if (recommendation.fromCategory.toLowerCase() == 'savings' ||
-          recommendation.fromCategory.toLowerCase() == 'saving') {
-        // Transfer from savings to category (allocate budget)
-        final toCat = newCategories[recommendation.toCategory];
-        if (toCat != null) {
-          // Check if we have enough savings to allocate
-          final currentSaving = currentBudget.saving;
-          if (currentSaving < transferAmount) {
-            debugPrint(
-                '⚠️ Transfer amount ${transferAmount.toStringAsFixed(2)} exceeds available savings ${currentSaving.toStringAsFixed(2)}. Skipping.');
-            continue;
-          }
-
-          newCategories[recommendation.toCategory] = CategoryBudget(
-            budget: toCat.budget + transferAmount,
-            left: toCat.left + transferAmount, // Increase available amount
-          );
-
-          debugPrint(
-              '💰 Allocated ${transferAmount.toStringAsFixed(2)} from savings to ${recommendation.toCategory}');
-        } else {
-          debugPrint(
-              '⚠️ Category ${recommendation.toCategory} not found in budget');
-        }
-      } else {
-        // Transfer between categories
-        final fromCat = newCategories[recommendation.fromCategory];
-        final toCat = newCategories[recommendation.toCategory];
-
-        if (fromCat != null && toCat != null) {
-          // Validate: Do not allow transfer to exceed available amount in category
-          if (fromCat.left < transferAmount) {
-            debugPrint(
-                '⚠️ Transfer amount ${transferAmount.toStringAsFixed(2)} exceeds available ${fromCat.left.toStringAsFixed(2)} in ${recommendation.fromCategory}. Skipping.');
-            continue;
-          }
-
-          // Ensure we don't reduce budget below zero
-          final actualTransferAmount =
-              transferAmount.clamp(0.0, fromCat.budget);
-
-          newCategories[recommendation.fromCategory] = CategoryBudget(
-            budget: fromCat.budget - actualTransferAmount,
-            left:
-                fromCat.left - actualTransferAmount, // Reduce available amount
-          );
-
-          newCategories[recommendation.toCategory] = CategoryBudget(
-            budget: toCat.budget + actualTransferAmount,
-            left:
-                toCat.left + actualTransferAmount, // Increase available amount
-          );
-
-          debugPrint(
-              '💸 Transferred ${actualTransferAmount.toStringAsFixed(2)} from ${recommendation.fromCategory} to ${recommendation.toCategory}');
-        } else {
-          debugPrint(
-              '⚠️ Skipping recommendation for unknown categories: ${recommendation.fromCategory} -> ${recommendation.toCategory}');
-          continue;
-        }
-      }
-
-      totalReallocated += transferAmount;
-    }
-
-    if (totalReallocated == 0) {
-      debugPrint('🔧 No reallocations applied');
-      return currentBudget;
-    }
-
-    // Calculate new saving amount (total budget - sum of category budgets)
-    final totalCategoryBudgets = newCategories.values
-        .fold(0.0, (sum, category) => sum + category.budget);
-    final newSaving = currentBudget.total - totalCategoryBudgets;
-
-    final optimizedBudget = currentBudget.copyWith(
-      categories: newCategories,
-      saving: newSaving,
-    );
-
-    // Save the updated budget to ensure persistence
-    await _budgetRepository.setBudget(monthId, optimizedBudget);
-
-    debugPrint(
-        '✅ Applied reallocations totaling ${totalReallocated.toStringAsFixed(2)} ${currentBudget.currency}');
-    debugPrint(
-        '💰 Savings changed from ${currentBudget.saving.toStringAsFixed(2)} to ${newSaving.toStringAsFixed(2)} ${currentBudget.currency}');
-
-    return optimizedBudget;
+    if (response.suggestions.isEmpty) return currentBudget;
+    return _reallocateBudgetUseCase.execute(monthId, response.suggestions);
   }
 
-  /// Calculate category utilization rates
+  /// Calculate category utilization rates  /// Calculate category utilization rates
   // ignore: unused_element
   Map<String, double> _calculateCategoryUtilization(
     Budget budget,
