@@ -1,25 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../utils/app_theme.dart';
+
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
 
 class CustomDropdownField<T> extends StatelessWidget {
   final T value;
-
   final List<T> items;
-
   final String labelText;
-
   final Function(T?) onChanged;
-
   final String Function(T) itemLabelBuilder;
-
   final IconData? prefixIcon;
-
   final bool isRequired;
-
   final String? Function(T?)? validator;
-
   final double borderRadius;
 
   const CustomDropdownField({
@@ -32,12 +25,14 @@ class CustomDropdownField<T> extends StatelessWidget {
     this.prefixIcon,
     this.isRequired = false,
     this.validator,
-    this.borderRadius = 15.0,
+    this.borderRadius = AppConstants.borderRadiusMedium,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
 
     return DropdownButtonFormField<T>(
       initialValue: value,
@@ -49,11 +44,27 @@ class CustomDropdownField<T> extends StatelessWidget {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(borderRadius.r),
         ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(borderRadius.r),
+          borderSide: BorderSide(color: appColors.borderSubtle, width: 1.w),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(borderRadius.r),
+          borderSide: BorderSide(color: colorScheme.primary, width: 2.w),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(borderRadius.r),
+          borderSide: BorderSide(color: colorScheme.error, width: 1.w),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(borderRadius.r),
+          borderSide: BorderSide(color: colorScheme.error, width: 2.w),
+        ),
         filled: true,
-        fillColor: Theme.of(context).cardColor,
+        fillColor: theme.cardColor,
         labelStyle: TextStyle(
-          color: isDarkMode ? Colors.grey[300] : Colors.grey[700],
-          fontSize: AppConstants.textSizeMedium.sp,
+          color: appColors.textSecondary,
+          fontSize: AppConstants.textSizeSmall.sp,
           fontFamily: AppTheme.fontFamily,
         ),
         contentPadding: EdgeInsets.symmetric(
@@ -69,7 +80,7 @@ class CustomDropdownField<T> extends StatelessWidget {
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
               fontSize: AppConstants.textSizeMedium.sp,
-              color: Theme.of(context).textTheme.bodyMedium?.color,
+              color: colorScheme.onSurface,
             ),
           ),
         );
@@ -79,15 +90,15 @@ class CustomDropdownField<T> extends StatelessWidget {
       style: TextStyle(
         fontFamily: AppTheme.fontFamily,
         fontSize: AppConstants.textSizeMedium.sp,
-        color: Theme.of(context).textTheme.bodyMedium?.color,
+        color: colorScheme.onSurface,
       ),
       icon: Icon(
         Icons.arrow_drop_down,
         size: AppConstants.iconSizeLarge.sp,
-        color: isDarkMode ? Colors.grey[300] : Colors.grey[700],
+        color: appColors.textSecondary,
       ),
-      dropdownColor: Theme.of(context).cardColor,
-      borderRadius: BorderRadius.circular(AppConstants.borderRadiusMedium.r),
+      dropdownColor: theme.cardColor,
+      borderRadius: BorderRadius.circular(borderRadius.r),
     );
   }
 }

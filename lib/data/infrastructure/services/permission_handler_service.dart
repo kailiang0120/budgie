@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:permission_handler/permission_handler.dart'
+    hide openAppSettings;
+import 'package:permission_handler/permission_handler.dart' as ph
+    show openAppSettings;
 import 'package:flutter/services.dart';
 import 'dart:io';
 import 'dart:async';
@@ -563,7 +566,7 @@ class PermissionHandlerService with WidgetsBindingObserver {
   /// Open app settings
   Future<void> openAppSettings() async {
     try {
-      await openAppSettings();
+      await ph.openAppSettings();
     } catch (_) {
       if (kDebugMode) {
         debugPrint('permission_handler_service: Diagnostic output redacted');

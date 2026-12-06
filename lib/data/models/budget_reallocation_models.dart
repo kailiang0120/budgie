@@ -252,7 +252,7 @@ class ReallocationExpenseData {
       'remark': remark,
       'description': description,
       'method': method,
-      'recurringDetails': recurringDetails?.toJson(),
+      'recurringDetails': recurringDetails?.toApiJson(),
     };
   }
 }
@@ -313,8 +313,9 @@ class BudgetReallocationResponse {
       suggestions: (json['suggestions'] as List<dynamic>? ?? [])
           .map((item) => ReallocationSuggestion.fromJson(item))
           .toList(),
-      metadata: json.containsKey('metadata')
-          ? ReallocationMetadata.fromJson(json['metadata'])
+      metadata: json['metadata'] is Map<String, dynamic>
+          ? ReallocationMetadata.fromJson(
+              json['metadata'] as Map<String, dynamic>)
           : null,
     );
   }

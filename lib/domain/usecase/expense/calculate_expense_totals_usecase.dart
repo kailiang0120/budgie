@@ -107,6 +107,8 @@ class CalculateExpenseTotalsUseCase {
         ..write(expense.amount.toStringAsFixed(4))
         ..write('#')
         ..write(expense.date.microsecondsSinceEpoch)
+        ..write(':')
+        ..write(expense.category.id)
         ..write('%')
         ..write(expense.currency);
     }

@@ -18,7 +18,9 @@ import '../widgets/bottom_nav_bar.dart';
 import '../widgets/animated_float_button.dart';
 import '../widgets/exchange_rate_status_widget.dart';
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/snackbar_utils.dart';
 import 'add_expense_screen.dart';
 import 'notification_test_screen.dart';
 
@@ -146,12 +148,9 @@ class _SettingScreenState extends State<SettingScreen> {
       // Only show a warning if app setting is ON but OS permission is OFF
       if (_settingsService.allowNotification && !hasNotificationPermission) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Notification permission is disabled in system settings. Please enable it for full functionality.'),
-              behavior: SnackBarBehavior.floating,
-            ),
+          SnackbarUtils.showWarning(
+            context,
+            'Notification permission is disabled in system settings. Please enable it for full functionality.',
           );
         }
       }
@@ -192,13 +191,11 @@ class _SettingScreenState extends State<SettingScreen> {
           _isCurrencyUpdating = false;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                'Currency set to $value. The current month budget was converted; older budgets keep their currencies.'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 1),
-          ),
+        SnackbarUtils.showSuccess(
+          context,
+          'Currency set to $value. The current month budget was converted; older budgets keep their currencies.',
+          duration: const Duration(seconds: 1),
+          floating: false,
         );
       }
     } catch (_) {
@@ -207,19 +204,17 @@ class _SettingScreenState extends State<SettingScreen> {
       }
 
       // Revert local state on error and clear loading state
-      setState(() {
-        _currentCurrency = _settingsService.currency;
-        _isCurrencyUpdating = false;
-      });
-
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-                'Failed to update currency. Check your connection and try again.'),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 1),
-          ),
+        setState(() {
+          _currentCurrency = _settingsService.currency;
+          _isCurrencyUpdating = false;
+        });
+
+        SnackbarUtils.showError(
+          context,
+          'Failed to update currency. Check your connection and try again.',
+          duration: const Duration(seconds: 1),
+          floating: false,
         );
       }
     }
@@ -236,11 +231,11 @@ class _SettingScreenState extends State<SettingScreen> {
       if (value) {
         // Show a loading indicator
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Requesting notification permissions...'),
-              duration: Duration(seconds: 1),
-            ),
+          SnackbarUtils.showInfo(
+            context,
+            'Requesting notification permissions...',
+            duration: const Duration(seconds: 1),
+            floating: false,
           );
         }
 
@@ -258,13 +253,11 @@ class _SettingScreenState extends State<SettingScreen> {
               // Force UI refresh to show correct state
             });
 
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                    'Notification permission was denied: ${permissionResult.message}'),
-                backgroundColor: Colors.orange,
-                duration: const Duration(seconds: 2),
-              ),
+            SnackbarUtils.showWarning(
+              context,
+              'Notification permission was denied: ${permissionResult.message}',
+              duration: const Duration(seconds: 2),
+              floating: false,
             );
           }
           return;
@@ -280,13 +273,11 @@ class _SettingScreenState extends State<SettingScreen> {
         if (await _permissionHandler
             .hasPermissionsForFeature(PermissionFeature.notifications)) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                    'App notification monitoring disabled. You can also disable system permissions in device settings if desired.'),
-                backgroundColor: Colors.grey,
-                duration: Duration(seconds: 3),
-              ),
+            SnackbarUtils.showNeutral(
+              context,
+              'App notification monitoring disabled. You can also disable system permissions in device settings if desired.',
+              duration: const Duration(seconds: 3),
+              floating: false,
             );
           }
         }
@@ -298,15 +289,21 @@ class _SettingScreenState extends State<SettingScreen> {
 
       // Show confirmation
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(value
-                ? 'Notification monitoring enabled'
-                : 'Notification monitoring disabled'),
-            backgroundColor: value ? Colors.green : Colors.grey,
+        if (value) {
+          SnackbarUtils.showSuccess(
+            context,
+            'Notification monitoring enabled',
             duration: const Duration(seconds: 1),
-          ),
-        );
+            floating: false,
+          );
+        } else {
+          SnackbarUtils.showNeutral(
+            context,
+            'Notification monitoring disabled',
+            duration: const Duration(seconds: 1),
+            floating: false,
+          );
+        }
       }
     } catch (e) {
       if (kDebugMode) {
@@ -321,12 +318,11 @@ class _SettingScreenState extends State<SettingScreen> {
       if (mounted) {
         setState(() {});
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error enabling notifications: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 2),
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error enabling notifications: $e',
+          duration: const Duration(seconds: 2),
+          floating: false,
         );
       }
     }
@@ -334,6 +330,7 @@ class _SettingScreenState extends State<SettingScreen> {
 
   // Handle auto budget reallocation toggle
   Future<void> _handleAutoBudgetToggle(bool value) async {
+    final previousValue = _settingsService.autoBudget;
     try {
       // Update UI immediately for better responsiveness
       setState(() {
@@ -350,40 +347,43 @@ class _SettingScreenState extends State<SettingScreen> {
         if (kDebugMode) {
           debugPrint('setting_screen: Diagnostic output redacted');
         }
+        await _settingsService.updateAutoBudgetSetting(previousValue);
         throw Exception('Background service is not available');
       }
 
-      if (value) {
-        // Schedule auto reallocation task
-        await _backgroundTaskService.scheduleAutoReallocationTask();
-        if (kDebugMode) {
-          debugPrint('✅ Auto budget reallocation task scheduled');
+      try {
+        if (value) {
+          // Schedule auto reallocation task
+          await _backgroundTaskService.scheduleAutoReallocationTask();
+          if (kDebugMode) {
+            debugPrint('✅ Auto budget reallocation task scheduled');
+          }
+        } else {
+          // Cancel auto reallocation task
+          await _backgroundTaskService.cancelAutoReallocationTask();
+          if (kDebugMode) {
+            debugPrint('❌ Auto budget reallocation task canceled');
+          }
         }
-      } else {
-        // Cancel auto reallocation task
-        await _backgroundTaskService.cancelAutoReallocationTask();
-        if (kDebugMode) {
-          debugPrint('❌ Auto budget reallocation task canceled');
-        }
+      } catch (e) {
+        await _settingsService.updateAutoBudgetSetting(previousValue);
+        rethrow;
       }
 
       if (mounted) {
         if (value) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Auto budget reallocation enabled. Your budget will be optimized daily.'),
-              backgroundColor: Colors.green,
-              duration: Duration(seconds: 2),
-            ),
+          SnackbarUtils.showSuccess(
+            context,
+            'Auto budget reallocation enabled. Your budget will be optimized daily.',
+            duration: const Duration(seconds: 2),
+            floating: false,
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Auto budget reallocation disabled.'),
-              backgroundColor: Colors.grey,
-              duration: Duration(seconds: 1),
-            ),
+          SnackbarUtils.showNeutral(
+            context,
+            'Auto budget reallocation disabled.',
+            duration: const Duration(seconds: 1),
+            floating: false,
           );
         }
       }
@@ -397,12 +397,11 @@ class _SettingScreenState extends State<SettingScreen> {
           // Force refresh UI to show correct state
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update auto budget setting: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 2),
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Failed to update auto budget setting: $e',
+          duration: const Duration(seconds: 2),
+          floating: false,
         );
       }
     }
@@ -425,7 +424,7 @@ class _SettingScreenState extends State<SettingScreen> {
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
-          'Setting',
+          AppConstants.settingsTitle,
           style:
               TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
         ),
@@ -465,7 +464,8 @@ class _SettingScreenState extends State<SettingScreen> {
                   child: AbsorbPointer(
                     absorbing: true,
                     child: Container(
-                      color: Colors.black.withValues(alpha: 0.1),
+                      color: context.appColors.shadow
+                          .withValues(alpha: AppConstants.opacityOverlay),
                       margin:
                           EdgeInsets.only(bottom: 8.h, left: 16.w, right: 16.w),
                       child: Center(
@@ -502,7 +502,7 @@ class _SettingScreenState extends State<SettingScreen> {
                   'Exchange rates are automatically updated from Bank Negara Malaysia\'s official API',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeSmall.sp,
-                    color: Colors.grey[600],
+                    color: context.appColors.textSecondary,
                   ),
                 ),
               ],

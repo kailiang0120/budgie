@@ -26,7 +26,7 @@ void callbackDispatcher() {
           debugPrint(
               'Background task skipped: User has disabled automatic budget features.');
         }
-        return Future.value(true);
+        return true;
       }
 
       if (kDebugMode) {
@@ -69,12 +69,12 @@ void callbackDispatcher() {
           }
           break;
       }
-      return Future.value(true);
+      return true;
     } catch (err) {
       if (kDebugMode) {
         debugPrint('background_task_service: Diagnostic output redacted');
       }
-      return Future.value(false);
+      return false;
     }
   });
 }

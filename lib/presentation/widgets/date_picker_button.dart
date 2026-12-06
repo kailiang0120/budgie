@@ -6,6 +6,7 @@ import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 import 'package:flutter/foundation.dart';
 import '../shared/models/date_filter_mode.dart';
+import 'custom_card.dart';
 
 export '../shared/models/date_filter_mode.dart';
 
@@ -61,28 +62,23 @@ class DatePickerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveThemeColor = themeColor ?? Theme.of(context).primaryColor;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
+    final effectiveThemeColor = themeColor ?? colorScheme.primary;
     final effectiveFirstDate = firstDate ?? DateTime(2020);
     final effectiveLastDate = lastDate ?? DateTime(2100);
     final effectiveFilterMode = filterMode ?? DateFilterMode.month;
 
-    return Container(
+    return CustomCard(
       width: width,
-      padding: EdgeInsets.all(AppConstants.spacingMedium.w),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-        border: Border.all(
-          color: effectiveThemeColor.withAlpha((255 * 0.1).toInt()),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha((255 * 0.04).toInt()),
-            blurRadius: 8.r,
-            offset: Offset(0, 2.h),
-          ),
-        ],
+      margin: EdgeInsets.zero,
+      padding: AppConstants.containerPaddingMedium,
+      elevation: AppConstants.elevationSmall,
+      border: Border.all(
+        color: effectiveThemeColor
+            .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
+        width: 1,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,7 +92,7 @@ class DatePickerButton extends StatelessWidget {
                 Icon(
                   Icons.tune,
                   size: AppConstants.iconSizeSmall.sp,
-                  color: Colors.grey[600],
+                  color: appColors.textSecondary,
                 ),
                 SizedBox(width: AppConstants.spacingSmall.w),
                 Text(
@@ -104,7 +100,7 @@ class DatePickerButton extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: AppConstants.textSizeSmall.sp,
-                    color: Colors.grey[600],
+                    color: appColors.textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -157,7 +153,7 @@ class DatePickerButton extends StatelessWidget {
                                       _getIconForMode(mode),
                                       size: AppConstants.iconSizeSmall.sp,
                                       color: isSelected
-                                          ? Colors.white
+                                          ? colorScheme.onPrimary
                                           : effectiveThemeColor,
                                     ),
                                     SizedBox(width: 4.w),
@@ -169,7 +165,7 @@ class DatePickerButton extends StatelessWidget {
                                           fontSize:
                                               AppConstants.textSizeSmall.sp,
                                           color: isSelected
-                                              ? Colors.white
+                                              ? colorScheme.onPrimary
                                               : effectiveThemeColor,
                                           fontWeight: isSelected
                                               ? FontWeight.w600
@@ -239,7 +235,7 @@ class DatePickerButton extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: AppTheme.fontFamily,
                             fontSize: AppConstants.textSizeSmall.sp,
-                            color: Colors.grey[600],
+                            color: appColors.textSecondary,
                             fontWeight: FontWeight.w400,
                           ),
                         ),
@@ -336,9 +332,9 @@ class DatePickerButton extends StatelessWidget {
             builder: (context, child) {
               return Theme(
                 data: Theme.of(context).copyWith(
-                  colorScheme: ColorScheme.light(
-                    primary: themeColor,
-                  ),
+                  colorScheme: Theme.of(context).colorScheme.copyWith(
+                        primary: themeColor,
+                      ),
                 ),
                 child: child ?? const SizedBox.shrink(),
               );
@@ -480,7 +476,7 @@ class _MonthYearPickerDialogState extends State<_MonthYearPickerDialog> {
             SizedBox(height: AppConstants.spacingLarge.h),
             // Month selector
             Container(
-              height: AppConstants.componentHeightStandard,
+              height: AppConstants.componentHeightStandard.h,
               decoration: BoxDecoration(
                 color: widget.themeColor
                     .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
@@ -512,7 +508,9 @@ class _MonthYearPickerDialogState extends State<_MonthYearPickerDialog> {
                       child: Text(
                         _months[index].substring(0, 3),
                         style: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black87,
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.onPrimary
+                              : Theme.of(context).colorScheme.onSurface,
                           fontFamily: AppTheme.fontFamily,
                           fontSize: AppConstants.textSizeMedium.sp,
                           fontWeight:
@@ -527,7 +525,7 @@ class _MonthYearPickerDialogState extends State<_MonthYearPickerDialog> {
             SizedBox(height: AppConstants.spacingLarge.h),
             // Year selector
             SizedBox(
-              height: AppConstants.componentHeightStandard,
+              height: AppConstants.componentHeightStandard.h,
               child: PageView.builder(
                 controller: _yearController,
                 itemCount: availableYears.length,
@@ -564,7 +562,7 @@ class _MonthYearPickerDialogState extends State<_MonthYearPickerDialog> {
                   child: Text(
                     AppConstants.cancelButtonText,
                     style: TextStyle(
-                      color: Colors.grey[700],
+                      color: context.appColors.textSecondary,
                       fontSize: AppConstants.textSizeMedium.sp,
                       fontFamily: AppTheme.fontFamily,
                     ),
@@ -692,7 +690,7 @@ class _YearPickerDialogState extends State<_YearPickerDialog> {
             'Cancel',
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              color: Colors.grey[600],
+              color: context.appColors.textSecondary,
             ),
           ),
         ),
@@ -702,12 +700,13 @@ class _YearPickerDialogState extends State<_YearPickerDialog> {
           },
           style: ElevatedButton.styleFrom(
             backgroundColor: widget.themeColor,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
           ),
-          child: const Text(
+          child: Text(
             'OK',
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.onPrimary,
             ),
           ),
         ),

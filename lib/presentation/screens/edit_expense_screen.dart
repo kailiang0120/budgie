@@ -6,9 +6,10 @@ import '../../domain/entities/category.dart';
 import '../../domain/entities/recurring_expense.dart';
 
 import '../viewmodels/expenses_viewmodel.dart';
-import '../utils/app_theme.dart';
 import '../utils/app_constants.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/dialog_utils.dart';
+import '../utils/snackbar_utils.dart';
 import '../widgets/category_selector.dart';
 import '../widgets/custom_dropdown_field.dart';
 import '../widgets/custom_text_field.dart';
@@ -204,12 +205,11 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
         await viewModel.updateExpense(updatedExpense);
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Expense updated successfully'),
-              backgroundColor: AppTheme.primaryColor,
-              duration: Duration(seconds: 2),
-            ),
+          SnackbarUtils.showInfo(
+            context,
+            'Expense updated successfully',
+            duration: const Duration(seconds: 2),
+            floating: false,
           );
           Navigator.of(context)
               .pop(true); // Return true to indicate successful update
@@ -219,12 +219,11 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
         error.log();
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error: ${error.message}'),
-              backgroundColor: Colors.red,
-              duration: const Duration(seconds: 3),
-            ),
+          SnackbarUtils.showError(
+            context,
+            'Error: ${error.message}',
+            duration: const Duration(seconds: 3),
+            floating: false,
           );
         }
       } finally {
@@ -237,29 +236,15 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     }
   }
 
-  void _showDeleteConfirmation() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Delete Expense'),
-          content: const Text('Are you sure you want to delete this expense?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                _deleteExpense();
-              },
-              child: const Text('Delete', style: TextStyle(color: Colors.red)),
-            ),
-          ],
-        );
-      },
+  Future<void> _showDeleteConfirmation() async {
+    final confirmed = await DialogUtils.showDeleteConfirmation(
+      context,
+      title: 'Delete Expense',
+      content: 'Are you sure you want to delete this expense?',
     );
+    if (confirmed && mounted) {
+      _deleteExpense();
+    }
   }
 
   void _deleteExpense() async {
@@ -272,12 +257,11 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
       await viewModel.deleteExpense(widget.expense.id, widget.expense.date);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Expense deleted successfully'),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 2),
-          ),
+        SnackbarUtils.showSuccess(
+          context,
+          'Expense deleted successfully',
+          duration: const Duration(seconds: 2),
+          floating: false,
         );
         Navigator.of(context)
             .pop(true); // Return true to indicate successful delete
@@ -287,12 +271,11 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
       error.log();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error deleting expense: ${error.message}'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error deleting expense: ${error.message}',
+          duration: const Duration(seconds: 3),
+          floating: false,
         );
       }
     } finally {
@@ -507,20 +490,18 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                           SubmitButton(
                             text: 'Update',
                             isLoading: _isSubmitting,
-                            onPressed: _isSubmitting || _isDeleting
-                                ? () {}
-                                : _handleUpdate,
+                            enabled: !(_isSubmitting || _isDeleting),
+                            onPressed: _handleUpdate,
                             icon: Icons.update,
                           ),
                           SizedBox(height: AppConstants.spacingLarge.h),
                           SubmitButton(
                             text: 'Delete',
                             isLoading: _isDeleting,
-                            onPressed: _isSubmitting || _isDeleting
-                                ? () {}
-                                : _handleDelete,
+                            enabled: !(_isSubmitting || _isDeleting),
+                            onPressed: _handleDelete,
                             icon: Icons.delete,
-                            color: Colors.red,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ],
                       ),

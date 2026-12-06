@@ -112,7 +112,7 @@ class CustomTextField extends StatefulWidget {
     this.isMultiline = false,
     this.maxLines,
     this.minLines,
-    this.borderRadius = 12.0,
+    this.borderRadius = AppConstants.borderRadiusMedium,
     this.enabled = true,
     this.autofocus = false,
     this.textInputAction,
@@ -202,7 +202,7 @@ class CustomTextField extends StatefulWidget {
     String? Function(String?)? validator,
     bool isRequired = false,
     bool allowZero = false,
-    double borderRadius = 15.0,
+    double borderRadius = AppConstants.borderRadiusMedium,
     bool enabled = true,
   }) {
     return CustomTextField.number(
@@ -270,16 +270,16 @@ class _CustomTextFieldState extends State<CustomTextField> {
       return IconButton(
         icon: Icon(
           _obscureText ? Icons.visibility : Icons.visibility_off,
-          size: 20.sp,
+          size: AppConstants.iconSizeMedium.sp,
         ),
         onPressed: _togglePasswordVisibility,
-        splashRadius: 20.r,
+        splashRadius: AppConstants.iconSizeMedium.r,
       );
     }
 
     // Default suffix icon
     if (widget.suffixIcon != null) {
-      return Icon(widget.suffixIcon, size: 20.sp);
+      return Icon(widget.suffixIcon, size: AppConstants.iconSizeMedium.sp);
     }
 
     return null;
@@ -287,7 +287,9 @@ class _CustomTextFieldState extends State<CustomTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
     final effectiveMaxLines =
         widget.isMultiline ? (widget.maxLines ?? 5) : (widget.maxLines ?? 1);
     final effectiveMinLines =
@@ -314,53 +316,51 @@ class _CustomTextFieldState extends State<CustomTextField> {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
-            color: isDarkMode ? Colors.grey[600]! : Colors.grey[300]!,
+            color: appColors.borderSubtle,
             width: 1.w,
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
-            color: Theme.of(context).primaryColor,
+            color: colorScheme.primary,
             width: 2.w,
           ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
-            color: Colors.red,
+            color: colorScheme.error,
             width: 1.w,
           ),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
-            color: Colors.red,
+            color: colorScheme.error,
             width: 2.w,
           ),
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
-            color: isDarkMode ? Colors.grey[700]! : Colors.grey[200]!,
+            color: appColors.borderSubtle
+                .withAlpha((255 * AppConstants.opacityDisabled).toInt()),
             width: 1.w,
           ),
         ),
         filled: true,
-        fillColor: widget.enabled
-            ? Theme.of(context).cardColor
-            : (isDarkMode ? Colors.grey[800] : Colors.grey[100]),
+        fillColor: widget.enabled ? theme.cardColor : appColors.disabledFill,
         labelStyle: TextStyle(
-          color: widget.enabled
-              ? (isDarkMode ? Colors.grey[300] : Colors.grey[700])
-              : (isDarkMode ? Colors.grey[500] : Colors.grey[400]),
-          fontSize: 14.sp,
+          color: widget.enabled ? appColors.textSecondary : appColors.textMuted,
+          fontSize: AppConstants.textSizeSmall.sp,
         ),
         hintStyle: TextStyle(
           color: widget.enabled
-              ? (isDarkMode ? Colors.grey[400] : Colors.grey[500])
-              : (isDarkMode ? Colors.grey[600] : Colors.grey[300]),
-          fontSize: 14.sp,
+              ? appColors.textMuted
+              : appColors.textMuted
+                  .withAlpha((255 * AppConstants.opacityDisabled).toInt()),
+          fontSize: AppConstants.textSizeSmall.sp,
         ),
         contentPadding: EdgeInsets.symmetric(
           horizontal: AppConstants.spacingLarge.w,
@@ -383,9 +383,8 @@ class _CustomTextFieldState extends State<CustomTextField> {
       style: TextStyle(
         fontFamily: AppTheme.fontFamily,
         fontSize: AppConstants.textSizeMedium.sp,
-        color: widget.enabled
-            ? Theme.of(context).textTheme.bodyMedium?.color
-            : (isDarkMode ? Colors.grey[500] : Colors.grey[400]),
+        color:
+            widget.enabled ? colorScheme.onSurface : appColors.textMuted,
       ),
       enabled: widget.enabled,
       autofocus: widget.autofocus,

@@ -1,25 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../domain/entities/financial_goal.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
+import 'state_placeholder.dart';
+import 'status_badge.dart';
+import 'submit_button.dart';
 
-/// Dialog for previewing funding distribution before allocation
+/// Dialog for previewing funding distribution before allocation.
 class FundingPreviewDialog extends StatelessWidget {
-  /// The available savings amount
   final double availableSavings;
-
-  /// Map of goal ID to allocated amount
   final Map<String, double> distribution;
-
-  /// List of active goals
   final List<FinancialGoal> goals;
-
-  /// Callback when user confirms the allocation
   final VoidCallback onConfirm;
 
-  /// Constructor
   const FundingPreviewDialog({
     super.key,
     required this.availableSavings,
@@ -30,13 +26,15 @@ class FundingPreviewDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const currency = 'MYR'; // You can make this dynamic based on settings
+    const currency = 'MYR';
+    final appColors = context.appColors;
+    final colorScheme = Theme.of(context).colorScheme;
     final totalAllocated =
         distribution.values.fold(0.0, (sum, amount) => sum + amount);
 
     return Dialog(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
+        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
       ),
       child: Container(
         constraints: BoxConstraints(
@@ -50,13 +48,14 @@ class FundingPreviewDialog extends StatelessWidget {
               padding: AppConstants.containerPaddingLarge,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(AppConstants.borderRadiusLarge),
-                  topRight: Radius.circular(AppConstants.borderRadiusLarge),
+                  topLeft: Radius.circular(AppConstants.borderRadiusLarge.r),
+                  topRight: Radius.circular(AppConstants.borderRadiusLarge.r),
                 ),
                 gradient: LinearGradient(
                   colors: [
-                    AppTheme.successColor.withAlpha((255 * 0.1).toInt()),
-                    AppTheme.successColor.withAlpha((255 * 0.05).toInt()),
+                    appColors.success
+                        .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
+                    appColors.success.withAlpha((255 * 0.05).toInt()),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -64,44 +63,41 @@ class FundingPreviewDialog extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  // Title Row
                   Row(
                     children: [
                       Container(
-                        padding: EdgeInsets.all(AppConstants.spacingMedium),
+                        padding: AppConstants.containerPaddingMedium,
                         decoration: BoxDecoration(
-                          color: AppTheme.successColor
-                              .withAlpha((255 * 0.2).toInt()),
+                          color: appColors.success.withAlpha(
+                              (255 * AppConstants.opacityMedium).toInt()),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.preview,
-                          color: AppTheme.successColor,
-                          size: AppConstants.iconSizeLarge,
+                          color: appColors.success,
+                          size: AppConstants.iconSizeLarge.sp,
                         ),
                       ),
-                      SizedBox(width: AppConstants.spacingMedium),
+                      SizedBox(width: AppConstants.spacingMedium.w),
                       Expanded(
                         child: Text(
                           'Funding Preview',
                           style: TextStyle(
-                            fontSize: AppConstants.textSizeXLarge,
+                            fontSize: AppConstants.textSizeXLarge.sp,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  SizedBox(height: AppConstants.spacingLarge),
-
-                  // Available savings info
+                  SizedBox(height: AppConstants.spacingLarge.h),
                   Container(
                     padding: AppConstants.containerPaddingMedium,
                     decoration: BoxDecoration(
-                      color:
-                          AppTheme.successColor.withAlpha((255 * 0.15).toInt()),
+                      color: appColors.success
+                          .withAlpha((255 * AppConstants.opacityLow).toInt()),
                       borderRadius: BorderRadius.circular(
-                          AppConstants.borderRadiusMedium),
+                          AppConstants.borderRadiusMedium.r),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -109,7 +105,7 @@ class FundingPreviewDialog extends StatelessWidget {
                         Text(
                           'Amount to Allocate:',
                           style: TextStyle(
-                            fontSize: AppConstants.textSizeMedium,
+                            fontSize: AppConstants.textSizeMedium.sp,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -117,9 +113,9 @@ class FundingPreviewDialog extends StatelessWidget {
                           CurrencyFormatter.formatAmount(
                               availableSavings, currency),
                           style: TextStyle(
-                            fontSize: AppConstants.textSizeLarge,
+                            fontSize: AppConstants.textSizeLarge.sp,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.successColor,
+                            color: appColors.success,
                           ),
                         ),
                       ],
@@ -137,39 +133,19 @@ class FundingPreviewDialog extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Distribution title
                     Text(
                       'Distribution Plan:',
                       style: TextStyle(
-                        fontSize: AppConstants.textSizeLarge,
+                        fontSize: AppConstants.textSizeLarge.sp,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(height: AppConstants.spacingMedium),
-
-                    // Distribution list
+                    SizedBox(height: AppConstants.spacingMedium.h),
                     if (distribution.isEmpty)
-                      Padding(
-                        padding: AppConstants.containerPaddingMedium,
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: AppConstants.iconSizeLarge,
-                              color: Colors.grey[500],
-                            ),
-                            SizedBox(height: AppConstants.spacingMedium),
-                            Text(
-                              'No funding allocation planned.',
-                              style: TextStyle(
-                                fontSize: AppConstants.textSizeMedium,
-                                color: Colors.grey[600],
-                                fontStyle: FontStyle.italic,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
+                      const EmptyStateWidget(
+                        icon: Icons.info_outline,
+                        title: 'No funding allocation planned.',
+                        compact: true,
                       )
                     else
                       Flexible(
@@ -187,39 +163,37 @@ class FundingPreviewDialog extends StatelessWidget {
 
                             return Container(
                               margin: EdgeInsets.only(
-                                  bottom: AppConstants.spacingSmall),
+                                  bottom: AppConstants.spacingSmall.h),
                               padding: AppConstants.containerPaddingMedium,
                               decoration: BoxDecoration(
                                 color: goal.icon.color
                                     .withAlpha((255 * 0.05).toInt()),
                                 border: Border.all(
-                                  color: goal.icon.color
-                                      .withAlpha((255 * 0.2).toInt()),
+                                  color: goal.icon.color.withAlpha(
+                                      (255 * AppConstants.opacityMedium)
+                                          .toInt()),
                                 ),
                                 borderRadius: BorderRadius.circular(
-                                    AppConstants.borderRadiusMedium),
+                                    AppConstants.borderRadiusMedium.r),
                               ),
                               child: Row(
                                 children: [
-                                  // Goal icon
                                   Container(
-                                    padding: EdgeInsets.all(
-                                        AppConstants.spacingSmall),
+                                    padding: AppConstants.containerPaddingSmall,
                                     decoration: BoxDecoration(
-                                      color: goal.icon.color
-                                          .withAlpha((255 * 0.15).toInt()),
+                                      color: goal.icon.color.withAlpha(
+                                          (255 * AppConstants.opacityLow)
+                                              .toInt()),
                                       borderRadius: BorderRadius.circular(
-                                          AppConstants.borderRadiusSmall),
+                                          AppConstants.borderRadiusSmall.r),
                                     ),
                                     child: Icon(
                                       goal.icon.icon,
                                       color: goal.icon.color,
-                                      size: AppConstants.iconSizeMedium,
+                                      size: AppConstants.iconSizeMedium.sp,
                                     ),
                                   ),
-                                  SizedBox(width: AppConstants.spacingMedium),
-
-                                  // Goal info
+                                  SizedBox(width: AppConstants.spacingMedium.w),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -232,53 +206,35 @@ class FundingPreviewDialog extends StatelessWidget {
                                                 goal.title,
                                                 style: TextStyle(
                                                   fontSize: AppConstants
-                                                      .textSizeMedium,
+                                                      .textSizeMedium.sp,
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
                                             ),
                                             if (willComplete)
-                                              Container(
-                                                padding: EdgeInsets.symmetric(
-                                                  horizontal:
-                                                      AppConstants.spacingSmall,
-                                                  vertical: AppConstants
-                                                          .spacingXSmall /
-                                                      2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: AppTheme.successColor,
-                                                  borderRadius: BorderRadius
-                                                      .circular(AppConstants
-                                                          .borderRadiusSmall),
-                                                ),
-                                                child: Text(
-                                                  'COMPLETE!',
-                                                  style: TextStyle(
-                                                    fontSize: AppConstants
-                                                        .textSizeXSmall,
-                                                    color: Colors.white,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
+                                              StatusBadge(
+                                                label: 'COMPLETE!',
+                                                color: appColors.onSuccess,
+                                                backgroundColor:
+                                                    appColors.success,
+                                                compact: true,
                                               ),
                                           ],
                                         ),
                                         SizedBox(
-                                            height: AppConstants.spacingXSmall),
+                                            height:
+                                                AppConstants.spacingXSmall.h),
                                         Text(
                                           'Progress: ${goal.progressPercentage}% → ${_calculateNewProgress(goal, amount)}%',
                                           style: TextStyle(
                                             fontSize:
-                                                AppConstants.textSizeSmall,
-                                            color: Colors.grey[600],
+                                                AppConstants.textSizeSmall.sp,
+                                            color: appColors.textSecondary,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-
-                                  // Allocation amount
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
@@ -286,7 +242,8 @@ class FundingPreviewDialog extends StatelessWidget {
                                         CurrencyFormatter.formatAmount(
                                             amount, currency),
                                         style: TextStyle(
-                                          fontSize: AppConstants.textSizeMedium,
+                                          fontSize:
+                                              AppConstants.textSizeMedium.sp,
                                           fontWeight: FontWeight.bold,
                                           color: goal.icon.color,
                                         ),
@@ -299,17 +256,14 @@ class FundingPreviewDialog extends StatelessWidget {
                           },
                         ),
                       ),
-
-                    SizedBox(height: AppConstants.spacingLarge),
-
-                    // Summary
+                    SizedBox(height: AppConstants.spacingLarge.h),
                     if (distribution.isNotEmpty)
                       Container(
                         padding: AppConstants.containerPaddingMedium,
                         decoration: BoxDecoration(
-                          color: Colors.grey.withAlpha((255 * 0.1).toInt()),
+                          color: colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusMedium),
+                              AppConstants.borderRadiusMedium.r),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -317,7 +271,7 @@ class FundingPreviewDialog extends StatelessWidget {
                             Text(
                               'Total Allocated:',
                               style: TextStyle(
-                                fontSize: AppConstants.textSizeMedium,
+                                fontSize: AppConstants.textSizeMedium.sp,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -325,9 +279,9 @@ class FundingPreviewDialog extends StatelessWidget {
                               CurrencyFormatter.formatAmount(
                                   totalAllocated, currency),
                               style: TextStyle(
-                                fontSize: AppConstants.textSizeLarge,
+                                fontSize: AppConstants.textSizeLarge.sp,
                                 fontWeight: FontWeight.bold,
-                                color: Theme.of(context).colorScheme.primary,
+                                color: colorScheme.primary,
                               ),
                             ),
                           ],
@@ -347,45 +301,29 @@ class FundingPreviewDialog extends StatelessWidget {
                     child: TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(
-                        'Cancel',
+                        AppConstants.cancelButtonText,
                         style: TextStyle(
-                          fontSize: AppConstants.textSizeMedium,
+                          fontSize: AppConstants.textSizeMedium.sp,
                         ),
                       ),
                     ),
                   ),
-                  SizedBox(width: AppConstants.spacingMedium),
+                  SizedBox(width: AppConstants.spacingMedium.w),
                   Expanded(
                     flex: 2,
-                    child: ElevatedButton.icon(
-                      onPressed: distribution.isEmpty
-                          ? null
-                          : () {
-                              Navigator.of(context).pop();
-                              onConfirm();
-                            },
-                      icon: Icon(
-                        Icons.check_circle_outline,
-                        size: AppConstants.iconSizeMedium,
-                      ),
-                      label: Text(
-                        'Confirm Allocation',
-                        style: TextStyle(
-                          fontSize: AppConstants.textSizeMedium,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.successColor,
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.symmetric(
-                          vertical: AppConstants.spacingMedium,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusLarge),
-                        ),
-                      ),
+                    child: SubmitButton(
+                      text: 'Confirm Allocation',
+                      icon: Icons.check_circle_outline,
+                      isLoading: false,
+                      enabled: distribution.isNotEmpty,
+                      color: appColors.success,
+                      foregroundColor: appColors.onSuccess,
+                      borderRadius: AppConstants.borderRadiusLarge,
+                      height: AppConstants.componentHeightStandard,
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        onConfirm();
+                      },
                     ),
                   ),
                 ],
@@ -397,7 +335,6 @@ class FundingPreviewDialog extends StatelessWidget {
     );
   }
 
-  /// Calculate what the new progress percentage would be after funding
   int _calculateNewProgress(FinancialGoal goal, double additionalAmount) {
     final newAmount = goal.currentAmount + additionalAmount;
     final newProgress = goal.targetAmount > 0
@@ -406,13 +343,12 @@ class FundingPreviewDialog extends StatelessWidget {
     return (newProgress * 100).round();
   }
 
-  /// Check if this funding amount would complete the goal
   bool _isGoalCompletable(FinancialGoal goal, double additionalAmount) {
     return (goal.currentAmount + additionalAmount) >= goal.targetAmount;
   }
 }
 
-/// Show the funding preview dialog
+/// Show the funding preview dialog.
 Future<void> showFundingPreviewDialog({
   required BuildContext context,
   required double availableSavings,

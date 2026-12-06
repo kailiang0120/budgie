@@ -11,9 +11,9 @@ import '../../data/infrastructure/services/notification_service.dart';
 import '../../presentation/viewmodels/expenses_viewmodel.dart';
 import '../../presentation/widgets/recurring_expense_config.dart';
 import '../../di/injection_container.dart' as di;
-import '../utils/app_theme.dart';
 import '../utils/app_constants.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/snackbar_utils.dart';
 import '../widgets/category_selector.dart';
 import '../widgets/custom_dropdown_field.dart';
 import '../widgets/custom_text_field.dart';
@@ -315,12 +315,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         await viewModel.addExpense(expense);
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(AppConstants.expenseAddedMessage),
-              backgroundColor: AppTheme.primaryColor,
-              duration: Duration(seconds: 2),
-            ),
+          SnackbarUtils.showInfo(
+            context,
+            AppConstants.expenseAddedMessage,
+            duration: const Duration(seconds: 2),
+            floating: false,
           );
           Navigator.of(context)
               .pop(true); // Return true to indicate successful addition
@@ -338,12 +337,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         error.log();
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error: ${error.message}'),
-              backgroundColor: Colors.red,
-              duration: const Duration(seconds: 3),
-            ),
+          SnackbarUtils.showError(
+            context,
+            'Error: ${error.message}',
+            duration: const Duration(seconds: 3),
+            floating: false,
           );
         }
       } finally {

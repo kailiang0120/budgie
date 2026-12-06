@@ -5,29 +5,20 @@ import 'package:uuid/uuid.dart';
 
 import '../../domain/entities/financial_goal.dart';
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
+import 'custom_text_field.dart';
 import 'goal_icon_selector.dart';
+import 'submit_button.dart';
 
-/// Dialog for creating or editing a financial goal
+/// Dialog for creating or editing a financial goal.
 class GoalFormDialog extends StatefulWidget {
-  /// Goal to edit (null for new goal)
   final FinancialGoal? goal;
-
-  /// Prefill title when using a recommendation template
   final String? initialTitle;
-
-  /// Prefill target amount when using a recommendation template
   final double? initialTargetAmount;
-
-  /// Prefill deadline when using a recommendation template
   final DateTime? initialDeadline;
-
-  /// Prefill icon when using a recommendation template
   final GoalIcon? initialIcon;
-
-  /// Callback when goal is saved
   final Function(FinancialGoal) onSave;
 
-  /// Constructor
   const GoalFormDialog({
     super.key,
     this.goal,
@@ -72,14 +63,13 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
             ? amount.toStringAsFixed(0)
             : amount.toStringAsFixed(2);
       }
-      // Default values for new goal
       _deadline = widget.initialDeadline ??
           DateTime.now().add(const Duration(days: 90));
       _selectedIcon = widget.initialIcon ??
           GoalIcon(
             icon: Icons.savings,
             name: 'savings',
-            color: Colors.blue,
+            color: AppTheme.secondaryColor,
           );
     }
   }
@@ -134,14 +124,13 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
       ),
       child: SingleChildScrollView(
         child: Padding(
-          padding: EdgeInsets.all(AppConstants.spacingLarge.w),
+          padding: AppConstants.containerPaddingLarge,
           child: Form(
             key: _formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Title
                 Text(
                   _isEditing ? 'Edit Goal' : 'Create New Goal',
                   style: TextStyle(
@@ -151,8 +140,6 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
                   textAlign: TextAlign.center,
                 ),
                 SizedBox(height: AppConstants.spacingLarge.h),
-
-                // Icon selector
                 GoalIconSelector(
                   initialIcon: _selectedIcon,
                   onIconSelected: (icon) {
@@ -162,14 +149,11 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
                   },
                 ),
                 SizedBox(height: AppConstants.spacingLarge.h),
-
-                // Title field
-                TextFormField(
+                CustomTextField(
                   controller: _titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Goal Title',
-                    hintText: 'e.g., New Car, Vacation, etc.',
-                  ),
+                  labelText: 'Goal Title',
+                  hintText: 'e.g., New Car, Vacation, etc.',
+                  isRequired: true,
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return 'Please enter a title';
@@ -178,34 +162,14 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
                   },
                 ),
                 SizedBox(height: AppConstants.spacingMedium.h),
-
-                // Amount field
-                TextFormField(
+                CustomTextField.currency(
                   controller: _amountController,
-                  decoration: const InputDecoration(
-                    labelText: 'Target Amount',
-                    hintText: 'e.g., 5000',
-                    prefixText: 'RM ',
-                  ),
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter an amount';
-                    }
-                    try {
-                      final amount = double.parse(value);
-                      if (amount <= 0) {
-                        return 'Amount must be greater than 0';
-                      }
-                    } catch (e) {
-                      return 'Please enter a valid number';
-                    }
-                    return null;
-                  },
+                  labelText: 'Target Amount',
+                  hintText: 'e.g., 5000',
+                  currencySymbol: 'MYR',
+                  isRequired: true,
                 ),
                 SizedBox(height: AppConstants.spacingMedium.h),
-
-                // Deadline field
                 InkWell(
                   onTap: () => _selectDate(context),
                   child: InputDecorator(
@@ -219,8 +183,6 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
                   ),
                 ),
                 SizedBox(height: AppConstants.spacingLarge.h),
-
-                // Buttons
                 Row(
                   children: [
                     Expanded(
@@ -228,12 +190,7 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
                         onPressed: () => Navigator.of(context).pop(),
                         style: TextButton.styleFrom(
                           padding: EdgeInsets.symmetric(
-                            vertical: AppConstants.spacingLarge.h,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusLarge.r,
-                            ),
+                            vertical: AppConstants.spacingMedium.h,
                           ),
                         ),
                         child: Text(
@@ -248,25 +205,12 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
                     SizedBox(width: AppConstants.spacingMedium.w),
                     Expanded(
                       flex: 2,
-                      child: ElevatedButton(
+                      child: SubmitButton(
+                        text: _isEditing ? 'UPDATE' : 'CREATE',
+                        isLoading: false,
+                        borderRadius: AppConstants.borderRadiusLarge,
+                        height: AppConstants.componentHeightStandard,
                         onPressed: _saveGoal,
-                        style: ElevatedButton.styleFrom(
-                          padding: EdgeInsets.symmetric(
-                            vertical: AppConstants.spacingLarge.h,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusLarge.r,
-                            ),
-                          ),
-                        ),
-                        child: Text(
-                          _isEditing ? 'UPDATE' : 'CREATE',
-                          style: TextStyle(
-                            fontSize: AppConstants.textSizeMedium.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                       ),
                     ),
                   ],
@@ -280,7 +224,7 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
   }
 }
 
-/// Show the goal form dialog
+/// Show the goal form dialog.
 Future<void> showGoalFormDialog({
   required BuildContext context,
   FinancialGoal? goal,

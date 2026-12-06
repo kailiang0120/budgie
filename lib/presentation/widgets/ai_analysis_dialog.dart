@@ -3,9 +3,13 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/foundation.dart'; // Added for kDebugMode
 
-import '../viewmodels/analysis_viewmodel.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
+import '../utils/snackbar_utils.dart';
+import '../viewmodels/analysis_viewmodel.dart';
+import 'app_progress_bar.dart';
+import 'state_placeholder.dart';
+import 'status_badge.dart';
 import 'submit_button.dart';
 
 /// AI Analysis Dialog showing spending behavior analysis in modern UI sections
@@ -479,67 +483,31 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   /// Build error state
   Widget _buildErrorState(String errorMessage) {
-    return Center(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: EdgeInsets.all(AppConstants.spacingXLarge.w),
-              decoration: BoxDecoration(
-                color: Colors.red[50],
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.error_outline,
-                size: 64.sp,
-                color: Colors.red[400],
-              ),
-            ),
-            SizedBox(height: AppConstants.spacingXLarge.h),
-            Text(
-              'Analysis Failed',
-              style: TextStyle(
-                fontSize: AppConstants.textSizeXLarge.sp,
-                fontWeight: FontWeight.bold,
-                color: Colors.red[600],
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: AppConstants.spacingMedium.h),
-            Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: AppConstants.spacingLarge.w),
-              child: Text(
-                errorMessage,
-                style: TextStyle(
-                  fontSize: AppConstants.textSizeMedium.sp,
-                  color: Theme.of(context).textTheme.bodyMedium?.color,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-        ),
+    return SingleChildScrollView(
+      child: ErrorStateWidget(
+        title: 'Analysis Failed',
+        message: errorMessage,
       ),
     );
   }
 
   /// Build analysis results state
   Widget _buildAnalysisResultsState(AnalysisViewModel analysisViewModel) {
+    final appColors = context.appColors;
+
     return Column(
       children: [
         // Success indicator
         Container(
           padding: AppConstants.containerPaddingMedium,
           decoration: BoxDecoration(
-            color: AppTheme.successColor.withAlpha(20),
+            color: appColors.success
+                .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
             borderRadius:
                 BorderRadius.circular(AppConstants.borderRadiusMedium.r),
             border: Border.all(
-              color: AppTheme.successColor.withAlpha(40),
+              color: appColors.success
+                  .withAlpha((255 * AppConstants.opacityLow).toInt()),
               width: 1.w,
             ),
           ),
@@ -547,7 +515,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             children: [
               Icon(
                 Icons.check_circle_outline,
-                color: AppTheme.successColor,
+                color: appColors.success,
                 size: AppConstants.iconSizeMedium.sp,
               ),
               SizedBox(width: AppConstants.spacingMedium.w),
@@ -556,7 +524,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                   'Analysis completed successfully! Review your personalized insights below.',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeMedium.sp,
-                    color: AppTheme.successColor,
+                    color: appColors.success,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -599,7 +567,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           ),
           child: TabBar(
             controller: _tabController!,
-            labelColor: Colors.white,
+            labelColor: Theme.of(context).colorScheme.onPrimary,
             unselectedLabelColor: Theme.of(context).textTheme.bodyMedium?.color,
             indicator: BoxDecoration(
               color: Theme.of(context).colorScheme.primary,
@@ -708,47 +676,12 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   /// Build empty reallocation state
   Widget _buildEmptyReallocationState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: EdgeInsets.all(AppConstants.spacingXLarge.w),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withAlpha(20),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.trending_up,
-              size: 48.sp,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ),
-          SizedBox(height: AppConstants.spacingXLarge.h),
-          Text(
-            'No Budget Reallocation Needed',
-            style: TextStyle(
-              fontSize: AppConstants.textSizeLarge.sp,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-            ),
-          ),
-          SizedBox(height: AppConstants.spacingMedium.h),
-          Padding(
-            padding:
-                EdgeInsets.symmetric(horizontal: AppConstants.spacingXLarge.w),
-            child: Text(
-              'Your current budget allocation appears to be well-optimized. No reallocation suggestions are available at this time.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppConstants.textSizeMedium.sp,
-                color: Theme.of(context).textTheme.bodyMedium?.color,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return EmptyStateWidget(
+      icon: Icons.trending_up,
+      iconColor: Theme.of(context).colorScheme.primary,
+      title: 'No Budget Reallocation Needed',
+      subtitle:
+          'Your current budget allocation appears to be well-optimized. No reallocation suggestions are available at this time.',
     );
   }
 
@@ -977,6 +910,9 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   /// Build category item
   Widget _buildCategoryItem(dynamic categoryInsight) {
+    final statusColor = _getStatusColor(categoryInsight.status);
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Container(
       margin: EdgeInsets.only(bottom: AppConstants.spacingMedium.h),
       padding: AppConstants.containerPaddingMedium,
@@ -992,32 +928,21 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                categoryInsight.categoryName ?? 'Unknown Category',
-                style: TextStyle(
-                  fontSize: AppConstants.textSizeMedium.sp,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).textTheme.titleMedium?.color,
-                ),
-              ),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingSmall.w,
-                  vertical: AppConstants.spacingXSmall.h,
-                ),
-                decoration: BoxDecoration(
-                  color: _getStatusColor(categoryInsight.status),
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.borderRadiusSmall.r),
-                ),
+              Expanded(
                 child: Text(
-                  categoryInsight.status ?? 'Unknown',
+                  categoryInsight.categoryName ?? 'Unknown Category',
                   style: TextStyle(
-                    fontSize: AppConstants.textSizeSmall.sp,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w500,
+                    fontSize: AppConstants.textSizeMedium.sp,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).textTheme.titleMedium?.color,
                   ),
                 ),
+              ),
+              StatusBadge(
+                label: categoryInsight.status ?? 'Unknown',
+                color: colorScheme.onPrimary,
+                backgroundColor: statusColor,
+                compact: true,
               ),
             ],
           ),
@@ -1030,13 +955,11 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             ),
           ),
           SizedBox(height: AppConstants.spacingSmall.h),
-          LinearProgressIndicator(
-            value: ((categoryInsight.utilizationRate ?? 0.0) / 100)
-                .clamp(0.0, 1.0),
+          AppProgressBar(
+            value: (categoryInsight.utilizationRate ?? 0.0) / 100,
+            color: statusColor,
             backgroundColor: Theme.of(context).dividerColor,
-            valueColor: AlwaysStoppedAnimation<Color>(
-              _getStatusColor(categoryInsight.status),
-            ),
+            height: 6.0,
           ),
           SizedBox(height: AppConstants.spacingSmall.h),
           Text(
@@ -1054,15 +977,17 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   /// Build recommendation item
   Widget _buildRecommendationItem(String recommendation) {
+    final appColors = context.appColors;
+
     return Container(
       margin: EdgeInsets.only(bottom: AppConstants.spacingMedium.h),
       padding: AppConstants.containerPaddingMedium,
       decoration: BoxDecoration(
-        color: AppTheme.successColor
+        color: appColors.success
             .withAlpha((255 * AppConstants.opacityLow).toInt()),
         borderRadius: BorderRadius.circular(AppConstants.borderRadiusSmall.r),
         border: Border.all(
-          color: AppTheme.successColor
+          color: appColors.success
               .withAlpha((255 * AppConstants.opacityMedium).toInt()),
           width: 1.w,
         ),
@@ -1073,7 +998,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           Icon(
             Icons.check_circle_outline,
             size: AppConstants.iconSizeSmall.sp,
-            color: AppTheme.successColor,
+            color: appColors.success,
           ),
           SizedBox(width: AppConstants.spacingMedium.w),
           Expanded(
@@ -1093,6 +1018,9 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   /// Build budget reallocation suggestion item
   Widget _buildSuggestionItem(dynamic suggestion) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+
     return Container(
       margin: EdgeInsets.only(bottom: AppConstants.spacingLarge.h),
       decoration: BoxDecoration(
@@ -1117,7 +1045,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           Container(
             padding: AppConstants.containerPaddingMedium,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withAlpha(15),
+              color: colorScheme.primary.withAlpha(15),
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(AppConstants.borderRadiusLarge.r),
                 topRight: Radius.circular(AppConstants.borderRadiusLarge.r),
@@ -1143,29 +1071,15 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                       style: TextStyle(
                         fontSize: AppConstants.textSizeXLarge.sp,
                         fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: colorScheme.primary,
                       ),
                     ),
                   ],
                 ),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingMedium.w,
-                    vertical: AppConstants.spacingSmall.h,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _getCriticalityColor(suggestion.criticality),
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-                  ),
-                  child: Text(
-                    suggestion.criticality?.toUpperCase() ?? 'MEDIUM',
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                StatusBadge(
+                  label: suggestion.criticality?.toUpperCase() ?? 'MEDIUM',
+                  color: colorScheme.onPrimary,
+                  backgroundColor: _getCriticalityColor(suggestion.criticality),
                 ),
               ],
             ),
@@ -1184,11 +1098,14 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                       child: Container(
                         padding: AppConstants.containerPaddingMedium,
                         decoration: BoxDecoration(
-                          color: Colors.red[50],
+                          color: colorScheme.errorContainer,
                           borderRadius: BorderRadius.circular(
                               AppConstants.borderRadiusMedium.r),
-                          border:
-                              Border.all(color: Colors.red[200]!, width: 1.w),
+                          border: Border.all(
+                            color: colorScheme.error.withAlpha(
+                                (255 * AppConstants.opacityMedium).toInt()),
+                            width: 1.w,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1197,7 +1114,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                               'From',
                               style: TextStyle(
                                 fontSize: AppConstants.textSizeMedium.sp,
-                                color: Colors.red[600],
+                                color: colorScheme.error,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -1206,7 +1123,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                               suggestion.fromCategory ?? 'Unknown',
                               style: TextStyle(
                                 fontSize: AppConstants.textSizeMedium.sp,
-                                color: Colors.red[800],
+                                color: colorScheme.onErrorContainer,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -1222,12 +1139,12 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                       child: Container(
                         padding: EdgeInsets.all(AppConstants.spacingSmall.w),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: colorScheme.primary,
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.arrow_forward,
-                          color: Colors.white,
+                          color: colorScheme.onPrimary,
                           size: AppConstants.iconSizeSmall.sp,
                         ),
                       ),
@@ -1238,11 +1155,14 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                       child: Container(
                         padding: AppConstants.containerPaddingMedium,
                         decoration: BoxDecoration(
-                          color: Colors.green[50],
+                          color: appColors.successContainer,
                           borderRadius: BorderRadius.circular(
                               AppConstants.borderRadiusMedium.r),
-                          border:
-                              Border.all(color: Colors.green[200]!, width: 1.w),
+                          border: Border.all(
+                            color: appColors.success.withAlpha(
+                                (255 * AppConstants.opacityMedium).toInt()),
+                            width: 1.w,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1251,7 +1171,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                               'To',
                               style: TextStyle(
                                 fontSize: AppConstants.textSizeMedium.sp,
-                                color: Colors.green[600],
+                                color: appColors.success,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -1260,7 +1180,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                               suggestion.toCategory ?? 'Unknown',
                               style: TextStyle(
                                 fontSize: AppConstants.textSizeMedium.sp,
-                                color: Colors.green[800],
+                                color: appColors.onSuccessContainer,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -1294,14 +1214,14 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                           Icon(
                             Icons.info_outline,
                             size: AppConstants.iconSizeSmall.sp,
-                            color: Theme.of(context).colorScheme.primary,
+                            color: colorScheme.primary,
                           ),
                           SizedBox(width: AppConstants.spacingSmall.w),
                           Text(
                             'Reason',
                             style: TextStyle(
                               fontSize: AppConstants.textSizeMedium.sp,
-                              color: Theme.of(context).colorScheme.primary,
+                              color: colorScheme.primary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -1329,31 +1249,35 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   /// Get criticality color based on suggestion criticality
   Color _getCriticalityColor(String? criticality) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
     switch (criticality?.toLowerCase()) {
       case 'high':
-        return Colors.red[600]!;
+        return colorScheme.error;
       case 'medium':
-        return Colors.orange[600]!;
+        return appColors.warning;
       case 'low':
-        return Colors.blue[600]!;
+        return appColors.info;
       default:
-        return Colors.grey[600]!;
+        return appColors.textSecondary;
     }
   }
 
   /// Get status color based on category status
   Color _getStatusColor(String? status) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
     switch (status?.toLowerCase()) {
       case 'over_budget':
-        return Colors.red[600]!;
+        return colorScheme.error;
       case 'near_limit':
-        return Colors.orange[600]!;
+        return appColors.warning;
       case 'on_track':
-        return Colors.green[600]!;
+        return appColors.success;
       case 'under_budget':
-        return Colors.blue[600]!;
+        return appColors.info;
       default:
-        return Colors.grey[600]!;
+        return appColors.textSecondary;
     }
   }
 
@@ -1363,49 +1287,13 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
     required VoidCallback onPressed,
     IconData? icon,
   }) {
-    return OutlinedButton(
+    return SubmitButton.outlined(
+      text: text,
+      icon: icon,
       onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: Size(double.infinity, 48.h),
-        maximumSize: Size(double.infinity, 48.h),
-        side: BorderSide(
-          color: Theme.of(context).dividerColor,
-          width: 1.w,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius:
-              BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-        ),
-        padding: EdgeInsets.symmetric(
-          horizontal: AppConstants.spacingMedium.w,
-          vertical: AppConstants.spacingSmall.h,
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(
-              icon,
-              size: AppConstants.iconSizeSmall.sp,
-              color: Theme.of(context).textTheme.bodyMedium?.color,
-            ),
-            SizedBox(width: AppConstants.spacingSmall.w),
-          ],
-          Flexible(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: AppConstants.textSizeMedium.sp,
-                color: Theme.of(context).textTheme.bodyMedium?.color,
-                fontWeight: FontWeight.w500,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
+      color: Theme.of(context).colorScheme.onSurface,
+      borderRadius: AppConstants.borderRadiusMedium,
+      height: AppConstants.componentHeightStandard,
     );
   }
 
@@ -1450,7 +1338,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             isLoading: false,
             onPressed: _performAnalysis,
             icon: Icons.analytics_outlined,
-            height: 48.0.h,
+            height: AppConstants.componentHeightStandard,
           ),
         ),
       ],
@@ -1474,7 +1362,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
               loadingText: 'Applying Changes...',
               onPressed: () => _applyBudgetSuggestions(analysisViewModel),
               icon: Icons.check_circle_outline,
-              height: 48.0.h,
+              height: AppConstants.componentHeightStandard,
             ),
           ),
           SizedBox(height: AppConstants.spacingMedium.h),
@@ -1497,7 +1385,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                 isLoading: false,
                 onPressed: _performAnalysis,
                 icon: Icons.refresh,
-                height: 48.0.h,
+                height: AppConstants.componentHeightStandard,
               ),
             ),
           ],
@@ -1525,7 +1413,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             isLoading: false,
             onPressed: _performAnalysis,
             icon: Icons.refresh,
-            height: 48.0.h,
+            height: AppConstants.componentHeightStandard,
           ),
         ),
         SizedBox(width: AppConstants.spacingMedium.w),
@@ -1557,7 +1445,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
               loadingText: 'Applying Changes...',
               onPressed: () => _applyBudgetSuggestions(analysisViewModel),
               icon: Icons.check_circle_outline,
-              height: 48.0.h,
+              height: AppConstants.componentHeightStandard,
             ),
           ),
           SizedBox(height: AppConstants.spacingMedium.h),
@@ -1580,7 +1468,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                 isLoading: false,
                 onPressed: _performAnalysis,
                 icon: Icons.refresh,
-                height: 48.0.h,
+                height: AppConstants.componentHeightStandard,
               ),
             ),
           ],
@@ -1600,35 +1488,21 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(
-                  success ? Icons.check_circle : Icons.error,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    success
-                        ? 'Budget recommendations applied successfully!'
-                        : 'Failed to apply recommendations. Please try again.',
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: success
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.error,
-            duration: const Duration(seconds: 3),
-          ),
-        );
-
         if (success) {
-          // Close dialog after successful application
-          Navigator.of(context)
-              .pop(true); // Return true to indicate changes were made
+          SnackbarUtils.showInfo(
+            context,
+            'Budget recommendations applied successfully!',
+            duration: const Duration(seconds: 3),
+            floating: false,
+          );
+          Navigator.of(context).pop(true);
+        } else {
+          SnackbarUtils.showError(
+            context,
+            'Failed to apply recommendations. Please try again.',
+            duration: const Duration(seconds: 3),
+            floating: false,
+          );
         }
       }
     } catch (e) {
@@ -1636,20 +1510,11 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
         debugPrint('AIAnalysisDialog: Error applying budget suggestions');
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.error, color: Colors.white),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('Error applying suggestions: ${e.toString()}'),
-                ),
-              ],
-            ),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            duration: const Duration(seconds: 4),
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error applying suggestions: ${e.toString()}',
+          duration: const Duration(seconds: 4),
+          floating: false,
         );
       }
     }

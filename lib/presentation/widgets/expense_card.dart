@@ -5,13 +5,15 @@ import 'package:provider/provider.dart';
 import '../../domain/entities/expense.dart';
 import '../../domain/entities/recurring_expense.dart';
 
-import '../utils/category_manager.dart';
-import '../viewmodels/expenses_viewmodel.dart';
 import '../../core/constants/routes.dart';
-import '../utils/app_theme.dart';
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
+import '../utils/category_manager.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/dialog_utils.dart';
+import '../utils/snackbar_utils.dart';
 import '../viewmodels/budget_viewmodel.dart';
+import '../viewmodels/expenses_viewmodel.dart';
 
 class ExpenseCard extends StatefulWidget {
   final Expense expense;
@@ -42,7 +44,7 @@ class _ExpenseCardState extends State<ExpenseCard>
     );
     _slideAnimation = Tween<Offset>(
       begin: Offset.zero,
-      end: Offset(-0.37.h, 0), // Slide further to fully reveal round buttons
+      end: const Offset(-0.37, 0), // Slide to reveal round action buttons
     ).animate(CurvedAnimation(
       parent: _animationController,
       curve: Curves.easeInOutCubic,
@@ -81,61 +83,17 @@ class _ExpenseCardState extends State<ExpenseCard>
     }
   }
 
-  void _showDeleteConfirmation() {
+  Future<void> _showDeleteConfirmation() async {
     _closeSwipe(); // Close swipe before showing dialog
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(
-            'Delete Expense',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: AppConstants.textSizeXLarge.sp,
-            ),
-          ),
-          content: Text(
-            'Are you sure you want to delete this expense? This action cannot be undone.',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: AppConstants.textSizeMedium.sp,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                AppConstants.cancelButtonText,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: AppConstants.textSizeMedium.sp,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                _deleteExpense();
-              },
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.red,
-              ),
-              child: Text(
-                AppConstants.deleteButtonText,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: AppConstants.textSizeMedium.sp,
-                ),
-              ),
-            ),
-          ],
-          shape: RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-          ),
-        );
-      },
+    final confirmed = await DialogUtils.showDeleteConfirmation(
+      context,
+      title: 'Delete Expense',
+      content:
+          'Are you sure you want to delete this expense? This action cannot be undone.',
     );
+    if (confirmed && mounted) {
+      _deleteExpense();
+    }
   }
 
   void _deleteExpense() async {
@@ -163,22 +121,20 @@ class _ExpenseCardState extends State<ExpenseCard>
           }
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(AppConstants.expenseDeletedMessage),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 2),
-          ),
+        SnackbarUtils.showError(
+          context,
+          AppConstants.expenseDeletedMessage,
+          duration: const Duration(seconds: 2),
+          floating: false,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error deleting expense: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error deleting expense: $e',
+          duration: const Duration(seconds: 3),
+          floating: false,
         );
       }
     }
@@ -258,7 +214,7 @@ class _ExpenseCardState extends State<ExpenseCard>
               child: Container(
                 margin: EdgeInsets.only(right: AppConstants.spacingXSmall.w),
                 decoration: BoxDecoration(
-                  color: const Color.fromARGB(255, 154, 154, 154)
+                  color: context.appColors.textMuted
                       .withAlpha((255 * AppConstants.opacityHigh).toInt()),
                   borderRadius:
                       BorderRadius.circular(AppConstants.borderRadiusLarge.r),
@@ -272,14 +228,14 @@ class _ExpenseCardState extends State<ExpenseCard>
                       // Edit button
                       _buildActionButton(
                         Icons.edit,
-                        Colors.blueGrey,
+                        context.appColors.textSecondary,
                         _navigateToEdit,
                       ),
                       SizedBox(width: AppConstants.spacingMedium.w),
                       // Delete button
                       _buildActionButton(
                         Icons.delete,
-                        Colors.red,
+                        Theme.of(context).colorScheme.error,
                         _showDeleteConfirmation,
                       ),
                     ],
@@ -297,7 +253,7 @@ class _ExpenseCardState extends State<ExpenseCard>
                       BorderRadius.circular(AppConstants.borderRadiusMedium.r),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withAlpha(
+                      color: context.appColors.shadow.withAlpha(
                           (255 * AppConstants.opacityOverlay).toInt()),
                       blurRadius: AppConstants.elevationSmall * 2,
                       offset: const Offset(0, 2),
@@ -324,7 +280,7 @@ class _ExpenseCardState extends State<ExpenseCard>
                           size: AppConstants.iconSizeLarge.sp,
                         ),
                       ),
-                      SizedBox(width: AppConstants.spacingMedium),
+                      SizedBox(width: AppConstants.spacingMedium.w),
                       // Expense details
                       Expanded(
                         child: Column(
@@ -389,8 +345,8 @@ class _ExpenseCardState extends State<ExpenseCard>
                                       fontFamily: AppTheme.fontFamily,
                                       fontSize: AppConstants.textSizeSmall.sp,
                                       color: expense.remark.isNotEmpty
-                                          ? Colors.grey[600]
-                                          : Colors.grey[400],
+                                          ? context.appColors.textSecondary
+                                          : context.appColors.textMuted,
                                       fontStyle: expense.remark.isNotEmpty
                                           ? FontStyle.normal
                                           : FontStyle.italic,
@@ -414,7 +370,8 @@ class _ExpenseCardState extends State<ExpenseCard>
                                           Icon(
                                             Icons.calendar_today,
                                             size: AppConstants.iconSizeSmall.sp,
-                                            color: Colors.grey[600],
+                                            color: context
+                                                .appColors.textSecondary,
                                           ),
                                           SizedBox(
                                               width: AppConstants
@@ -426,7 +383,8 @@ class _ExpenseCardState extends State<ExpenseCard>
                                                 fontFamily: AppTheme.fontFamily,
                                                 fontSize: AppConstants
                                                     .textSizeSmall.sp,
-                                                color: Colors.grey[600],
+                                                color: context
+                                                    .appColors.textSecondary,
                                               ),
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -444,7 +402,8 @@ class _ExpenseCardState extends State<ExpenseCard>
                                               Icons.access_time,
                                               size:
                                                   AppConstants.iconSizeSmall.sp,
-                                              color: Colors.grey[600],
+                                              color: context
+                                                  .appColors.textSecondary,
                                             ),
                                             SizedBox(
                                                 width: AppConstants
@@ -457,7 +416,8 @@ class _ExpenseCardState extends State<ExpenseCard>
                                                       AppTheme.fontFamily,
                                                   fontSize: AppConstants
                                                       .textSizeSmall.sp,
-                                                  color: Colors.grey[600],
+                                                  color: context
+                                                      .appColors.textSecondary,
                                                 ),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -489,12 +449,12 @@ class _ExpenseCardState extends State<ExpenseCard>
       width: 40.w,
       height: 40.h,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color:
-                Colors.black.withAlpha((255 * AppConstants.opacityLow).toInt()),
+            color: context.appColors.shadow
+                .withAlpha((255 * AppConstants.opacityLow).toInt()),
             blurRadius: AppConstants.elevationSmall * 2,
             offset: const Offset(0, 1),
           ),
@@ -534,19 +494,20 @@ class _ExpenseCardState extends State<ExpenseCard>
         break;
     }
 
+    final primaryColor = Theme.of(context).colorScheme.primary;
     return Tooltip(
       message: tooltip,
       child: Container(
         padding: EdgeInsets.all(4.r),
         decoration: BoxDecoration(
-          color: AppTheme.primaryColor
+          color: primaryColor
               .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
           borderRadius: BorderRadius.circular(AppConstants.borderRadiusSmall.r),
         ),
         child: Icon(
           icon,
           size: AppConstants.iconSizeSmall.sp,
-          color: AppTheme.primaryColor,
+          color: primaryColor,
         ),
       ),
     );

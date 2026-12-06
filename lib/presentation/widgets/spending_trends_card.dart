@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
-import '../viewmodels/expenses_viewmodel.dart';
-import '../utils/category_manager.dart';
+
+import '../shared/models/date_filter_mode.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
-import '../shared/models/date_filter_mode.dart';
+import '../utils/category_manager.dart';
+import '../utils/snackbar_utils.dart';
+import '../viewmodels/expenses_viewmodel.dart';
+import 'app_progress_bar.dart';
 import 'custom_card.dart';
+import 'state_placeholder.dart';
 
 class SpendingTrendsCard extends StatelessWidget {
   final DateTime selectedDate;
@@ -21,61 +25,35 @@ class SpendingTrendsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final expensesViewModel = Provider.of<ExpensesViewModel>(context);
-
-    // Ensure we're getting data for the selected period
     final hasExpenses = expensesViewModel.filteredExpenses.isNotEmpty;
+    final appColors = context.appColors;
 
-    return CustomCard(
-      padding: AppConstants.containerPaddingLarge,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Custom header with proper date alignment
-          Row(
-            children: [
-              Icon(
-                Icons.trending_up,
-                color: Theme.of(context).colorScheme.primary,
-                size: AppConstants.iconSizeMedium.sp,
-              ),
-              SizedBox(width: AppConstants.spacingSmall.w),
-              Expanded(
-                child: Text(
-                  AppConstants.spendingTrendsTitle,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: AppConstants.textSizeXLarge.sp,
-                    fontWeight: FontWeight.w500,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white
-                        : Colors.black87,
-                  ),
-                ),
-              ),
-              Text(
-                _getDateDisplayText(),
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: AppConstants.textSizeSmall.sp,
-                  color: Colors.grey[600],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppConstants.spacingLarge.h),
-
-          // If there's no data, show a placeholder
-          if (!hasExpenses)
-            _buildEmptyState(context)
-          else ...[
-            // Top Categories Spending Bar Chart
-            _buildTopCategoriesChart(expensesViewModel),
-            SizedBox(height: AppConstants.spacingLarge.h),
-            // Time-based Spending Pattern (daily for month/day, monthly for year)
-            _buildSpendingPattern(context, expensesViewModel),
-          ],
-        ],
+    return CustomCard.withTitle(
+      title: AppConstants.spendingTrendsTitle,
+      icon: Icons.trending_up,
+      trailing: Text(
+        _getDateDisplayText(),
+        style: TextStyle(
+          fontFamily: AppTheme.fontFamily,
+          fontSize: AppConstants.textSizeSmall.sp,
+          color: appColors.textSecondary,
+        ),
       ),
+      child: !hasExpenses
+          ? const EmptyStateWidget(
+              icon: Icons.show_chart,
+              title: 'No trend data available',
+              subtitle: 'Add more expenses to see spending patterns',
+              compact: true,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildTopCategoriesChart(expensesViewModel),
+                SizedBox(height: AppConstants.spacingLarge.h),
+                _buildSpendingPattern(context, expensesViewModel),
+              ],
+            ),
     );
   }
 
@@ -91,41 +69,6 @@ class SpendingTrendsCard extends StatelessWidget {
     }
   }
 
-  Widget _buildEmptyState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.show_chart,
-            size: 48.sp,
-            color: Colors.grey[400],
-          ),
-          SizedBox(height: AppConstants.spacingLarge.h),
-          Text(
-            'No trend data available',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: Colors.grey[600],
-            ),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: AppConstants.spacingSmall.h),
-          Text(
-            'Add more expenses to see spending patterns',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: Colors.grey[500],
-              fontSize: AppConstants.textSizeSmall.sp,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Build top categories chart
   Widget _buildTopCategoriesChart(ExpensesViewModel viewModel) {
     return FutureBuilder<Map<String, double>>(
       future: viewModel.getCategoryTotals(),
@@ -142,36 +85,17 @@ class SpendingTrendsCard extends StatelessWidget {
         if (categoryTotals.isEmpty) {
           return SizedBox(
             height: 120.h,
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.category_outlined,
-                      size: AppConstants.iconSizeXLarge.sp,
-                      color: Colors.grey[400]),
-                  SizedBox(height: AppConstants.spacingSmall.h),
-                  Text(
-                    'No category data for this period',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: Colors.grey[600],
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+            child: const EmptyStateWidget(
+              icon: Icons.category_outlined,
+              title: 'No category data for this period',
+              compact: true,
             ),
           );
         }
 
-        // Sort categories by amount
         final sortedCategories = categoryTotals.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
-
-        // Take top 5 categories
         final topCategories = sortedCategories.take(5).toList();
-
-        // Get the highest amount for scaling
         final highestAmount = topCategories.first.value;
 
         return Column(
@@ -187,7 +111,8 @@ class SpendingTrendsCard extends StatelessWidget {
             ),
             SizedBox(height: AppConstants.spacingMedium.h),
             ...topCategories.map((entry) {
-              final percentage = entry.value / highestAmount;
+              final percentage =
+                  highestAmount > 0 ? entry.value / highestAmount : 0.0;
               final category = entry.key;
 
               return Padding(
@@ -222,33 +147,10 @@ class SpendingTrendsCard extends StatelessWidget {
                       ],
                     ),
                     SizedBox(height: AppConstants.spacingXSmall.h),
-                    // Bar chart
-                    Stack(
-                      children: [
-                        // Background bar
-                        Container(
-                          height: 12.h,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.withAlpha(
-                                (255 * AppConstants.opacityLow).toInt()),
-                            borderRadius: BorderRadius.circular(
-                                AppConstants.borderRadiusSmall.r),
-                          ),
-                        ),
-                        // Foreground bar showing the percentage
-                        FractionallySizedBox(
-                          widthFactor: percentage,
-                          child: Container(
-                            height: 12.h,
-                            decoration: BoxDecoration(
-                              color: CategoryManager.getColor(category),
-                              borderRadius: BorderRadius.circular(
-                                  AppConstants.borderRadiusSmall.r),
-                            ),
-                          ),
-                        ),
-                      ],
+                    AppProgressBar(
+                      value: percentage,
+                      color: CategoryManager.getColor(category),
+                      height: 12.0,
                     ),
                   ],
                 ),
@@ -260,7 +162,6 @@ class SpendingTrendsCard extends StatelessWidget {
     );
   }
 
-  // Build spending pattern based on filter mode
   Widget _buildSpendingPattern(
       BuildContext context, ExpensesViewModel viewModel) {
     switch (filterMode) {
@@ -273,7 +174,6 @@ class SpendingTrendsCard extends StatelessWidget {
     }
   }
 
-  // Build daily spending pattern for month/day view
   Widget _buildDailySpendingPattern(
       BuildContext context, ExpensesViewModel viewModel) {
     return FutureBuilder<Map<int, double>>(
@@ -286,43 +186,39 @@ class SpendingTrendsCard extends StatelessWidget {
           );
         }
 
+        if (snapshot.hasError) {
+          return SizedBox(
+            height: 150.h,
+            child: ErrorStateWidget(
+              title: 'Unable to load daily pattern',
+              message: '${snapshot.error}',
+            ),
+          );
+        }
+
         final dailyTotals = snapshot.data ?? {};
 
         if (dailyTotals.isEmpty ||
             dailyTotals.values.every((amount) => amount == 0.0)) {
           return SizedBox(
             height: 150.h,
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.calendar_today_outlined,
-                      size: AppConstants.iconSizeXLarge.sp,
-                      color: Colors.grey[400]),
-                  SizedBox(height: AppConstants.spacingSmall.h),
-                  Text(
-                    'No daily data for this period',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: Colors.grey[600],
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+            child: const EmptyStateWidget(
+              icon: Icons.calendar_today_outlined,
+              title: 'No daily data for this period',
+              compact: true,
             ),
           );
         }
 
-        // Get the highest daily amount for scaling
         final highestAmount =
             dailyTotals.values.where((amount) => amount > 0).isNotEmpty
                 ? dailyTotals.values.reduce((a, b) => a > b ? a : b)
                 : 1.0;
 
-        // Get the number of days in the selected month
         final daysInMonth =
             DateTime(selectedDate.year, selectedDate.month + 1, 0).day;
+        final colorScheme = Theme.of(context).colorScheme;
+        final appColors = context.appColors;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -356,18 +252,9 @@ class SpendingTrendsCard extends StatelessWidget {
                       child: GestureDetector(
                         onTap: amount > 0
                             ? () {
-                                // Show tooltip with exact amount
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Day $day: ${viewModel.currentCurrency} ${amount.toStringAsFixed(2)}',
-                                      style: const TextStyle(
-                                          fontFamily: AppTheme.fontFamily),
-                                    ),
-                                    duration: const Duration(seconds: 2),
-                                    backgroundColor:
-                                        Theme.of(context).colorScheme.primary,
-                                  ),
+                                SnackbarUtils.showInfo(
+                                  context,
+                                  'Day $day: ${viewModel.currentCurrency} ${amount.toStringAsFixed(2)}',
                                 );
                               }
                             : null,
@@ -375,22 +262,16 @@ class SpendingTrendsCard extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
+                              duration: AppConstants.animationDurationMedium,
                               height: barHeight,
                               decoration: BoxDecoration(
                                 color: amount > 0
-                                    ? Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withAlpha(
-                                            (255 * AppConstants.opacityHigh)
-                                                .toInt())
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withAlpha(
-                                            (255 * AppConstants.opacityOverlay)
-                                                .toInt()),
+                                    ? colorScheme.primary.withAlpha(
+                                        (255 * AppConstants.opacityHigh)
+                                            .toInt())
+                                    : colorScheme.primary.withAlpha(
+                                        (255 * AppConstants.opacityOverlay)
+                                            .toInt()),
                                 borderRadius: BorderRadius.vertical(
                                   top: Radius.circular(
                                       AppConstants.borderRadiusSmall.r),
@@ -407,8 +288,8 @@ class SpendingTrendsCard extends StatelessWidget {
                                     ? FontWeight.w600
                                     : FontWeight.normal,
                                 color: isToday
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Colors.grey,
+                                    ? colorScheme.primary
+                                    : appColors.textMuted,
                               ),
                             ),
                           ],
@@ -425,7 +306,6 @@ class SpendingTrendsCard extends StatelessWidget {
     );
   }
 
-  // Build yearly spending pattern (monthly bars for a year)
   Widget _buildYearlySpendingPattern(
       BuildContext context, ExpensesViewModel viewModel) {
     return FutureBuilder<Map<int, double>>(
@@ -438,35 +318,30 @@ class SpendingTrendsCard extends StatelessWidget {
           );
         }
 
+        if (snapshot.hasError) {
+          return SizedBox(
+            height: 150.h,
+            child: ErrorStateWidget(
+              title: 'Unable to load yearly pattern',
+              message: '${snapshot.error}',
+            ),
+          );
+        }
+
         final monthlyTotals = snapshot.data ?? {};
 
         if (monthlyTotals.isEmpty ||
             monthlyTotals.values.every((amount) => amount == 0.0)) {
           return SizedBox(
             height: 150.h,
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.date_range,
-                      size: AppConstants.iconSizeXLarge.sp,
-                      color: Colors.grey[400]),
-                  SizedBox(height: AppConstants.spacingSmall.h),
-                  Text(
-                    'No yearly data for this period',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: Colors.grey[600],
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+            child: const EmptyStateWidget(
+              icon: Icons.date_range,
+              title: 'No yearly data for this period',
+              compact: true,
             ),
           );
         }
 
-        // Get the highest monthly amount for scaling
         final highestAmount =
             monthlyTotals.values.where((amount) => amount > 0).isNotEmpty
                 ? monthlyTotals.values.reduce((a, b) => a > b ? a : b)
@@ -486,6 +361,8 @@ class SpendingTrendsCard extends StatelessWidget {
           'Nov',
           'Dec'
         ];
+        final colorScheme = Theme.of(context).colorScheme;
+        final appColors = context.appColors;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -518,18 +395,9 @@ class SpendingTrendsCard extends StatelessWidget {
                       child: GestureDetector(
                         onTap: amount > 0
                             ? () {
-                                // Show tooltip with exact amount
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      '${monthNames[index]}: ${viewModel.currentCurrency} ${amount.toStringAsFixed(2)}',
-                                      style: const TextStyle(
-                                          fontFamily: AppTheme.fontFamily),
-                                    ),
-                                    duration: const Duration(seconds: 2),
-                                    backgroundColor:
-                                        Theme.of(context).colorScheme.primary,
-                                  ),
+                                SnackbarUtils.showInfo(
+                                  context,
+                                  '${monthNames[index]}: ${viewModel.currentCurrency} ${amount.toStringAsFixed(2)}',
                                 );
                               }
                             : null,
@@ -537,22 +405,16 @@ class SpendingTrendsCard extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
+                              duration: AppConstants.animationDurationMedium,
                               height: barHeight,
                               decoration: BoxDecoration(
                                 color: amount > 0
-                                    ? Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withAlpha(
-                                            (255 * AppConstants.opacityHigh)
-                                                .toInt())
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withAlpha(
-                                            (255 * AppConstants.opacityOverlay)
-                                                .toInt()),
+                                    ? colorScheme.primary.withAlpha(
+                                        (255 * AppConstants.opacityHigh)
+                                            .toInt())
+                                    : colorScheme.primary.withAlpha(
+                                        (255 * AppConstants.opacityOverlay)
+                                            .toInt()),
                                 borderRadius: BorderRadius.vertical(
                                   top: Radius.circular(
                                       AppConstants.borderRadiusSmall.r),
@@ -569,8 +431,8 @@ class SpendingTrendsCard extends StatelessWidget {
                                     ? FontWeight.w600
                                     : FontWeight.normal,
                                 color: isCurrentMonth
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Colors.grey,
+                                    ? colorScheme.primary
+                                    : appColors.textMuted,
                               ),
                             ),
                           ],

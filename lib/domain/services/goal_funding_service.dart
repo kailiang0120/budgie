@@ -16,9 +16,13 @@ class GoalFundingService {
       return {};
     }
 
-    // Filter out completed goals
-    final incompleteGoals =
-        activeGoals.where((goal) => !goal.isCompleted).toList();
+    // Filter out completed or non-fundable goals
+    final incompleteGoals = activeGoals
+        .where((goal) =>
+            !goal.isCompleted &&
+            goal.targetAmount > 0 &&
+            goal.amountRemaining > 0)
+        .toList();
 
     if (incompleteGoals.isEmpty) {
       return {};
@@ -34,17 +38,20 @@ class GoalFundingService {
       totalUrgencyScore += urgencyScore;
     }
 
-    // Distribute savings proportionally based on urgency scores
+    // Distribute savings proportionally based on urgency scores (fallback to equal weight if total is 0)
     final distribution = <String, double>{};
+    final useEqualWeight = !totalUrgencyScore.isFinite || totalUrgencyScore <= 0;
 
     for (final goal in incompleteGoals) {
-      final score = goalScores[goal.id]!;
-      final proportion = score / totalUrgencyScore;
+      final proportion = useEqualWeight
+          ? 1.0 / incompleteGoals.length
+          : goalScores[goal.id]! / totalUrgencyScore;
       final allocation = availableSavings * proportion;
 
       // Don't allocate more than what's needed to complete the goal
       final maxNeeded = goal.amountRemaining;
-      final finalAllocation = allocation > maxNeeded ? maxNeeded : allocation;
+      final finalAllocation =
+          (allocation > maxNeeded ? maxNeeded : allocation).clamp(0.0, maxNeeded);
 
       distribution[goal.id] = finalAllocation;
     }
@@ -55,6 +62,10 @@ class GoalFundingService {
   /// Calculate urgency score for a goal
   /// Higher score = more urgent = higher priority for funding
   double _calculateUrgencyScore(FinancialGoal goal) {
+    if (goal.targetAmount <= 0 || goal.amountRemaining <= 0) {
+      return 0;
+    }
+
     // Base score factors
     const double maxDays = 365.0; // Normalize days remaining
     const double progressWeight = 0.3;
@@ -63,7 +74,7 @@ class GoalFundingService {
 
     // 1. Progress factor (lower progress = higher urgency)
     // Invert progress so that goals with less progress get higher scores
-    final progressFactor = (1.0 - goal.progress) * progressWeight;
+    final progressFactor = (1.0 - goal.progress.clamp(0.0, 1.0)) * progressWeight;
 
     // 2. Time factor (less time remaining = higher urgency)
     final daysRemaining = goal.daysRemaining.toDouble();
@@ -73,7 +84,8 @@ class GoalFundingService {
 
     // 3. Amount factor (larger remaining amount = higher urgency)
     // Normalize based on target amount to make it fair across different goal sizes
-    final amountRemainingRatio = goal.amountRemaining / goal.targetAmount;
+    final amountRemainingRatio =
+        (goal.amountRemaining / goal.targetAmount).clamp(0.0, 1.0);
     final amountFactor = amountRemainingRatio * amountWeight;
 
     // Calculate final urgency score

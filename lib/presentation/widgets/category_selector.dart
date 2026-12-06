@@ -59,10 +59,10 @@ class CategorySelector extends StatelessWidget {
                   BorderRadius.circular(AppConstants.borderRadiusXLarge.r),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black
+                  color: context.appColors.shadow
                       .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
-                  blurRadius: AppConstants.elevationSmall.r * 2,
-                  offset: Offset(0, AppConstants.elevationSmall.h * 2),
+                  blurRadius: AppConstants.elevationSmall * 2,
+                  offset: const Offset(0, AppConstants.elevationSmall * 2),
                 ),
               ],
             ),

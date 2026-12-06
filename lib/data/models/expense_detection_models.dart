@@ -321,12 +321,18 @@ class NotificationApiRequest {
   }
 
   Map<String, dynamic> toJson() {
+    final normalizedSource =
+        (source != null && source!.trim().isNotEmpty) ? source!.trim() : 'unknown';
+    final normalizedPackage =
+        (packageName != null && packageName!.trim().isNotEmpty)
+            ? packageName!.trim()
+            : 'unknown';
     return {
       'title': title,
       'content': content,
       'timestamp': timestamp.toIso8601String(),
-      'source': source,
-      'package_name': packageName,
+      'source': normalizedSource,
+      'package_name': normalizedPackage,
     };
   }
 }
@@ -360,11 +366,14 @@ class NotificationApiResponse {
       amount: (json['amount'] as num?)?.toDouble(),
       currency: json['currency']?.toString(),
       merchant: json['merchant']?.toString(),
-      paymentMethod: json['payment_method']?.toString(),
-      suggestedCategory: json['suggested_category']?.toString(),
+      paymentMethod:
+          (json['paymentMethod'] ?? json['payment_method'])?.toString(),
+      suggestedCategory:
+          (json['suggestedCategory'] ?? json['suggested_category'])?.toString(),
       confidence: (json['confidence'] ?? 0.0).toDouble(),
       success: json['success'] ?? false,
-      errorMessage: json['error_message']?.toString(),
+      errorMessage:
+          (json['errorMessage'] ?? json['error_message'])?.toString(),
     );
   }
 

@@ -3,8 +3,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../domain/entities/recurring_expense.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
+import 'custom_card.dart';
 import 'custom_dropdown_field.dart';
 import 'date_time_picker_field.dart';
+import 'submit_button.dart';
 
 /// Widget for configuring recurring expense settings
 class RecurringExpenseConfig extends StatefulWidget {
@@ -66,27 +68,14 @@ class _RecurringExpenseConfigState extends State<RecurringExpenseConfig> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: AppConstants.elevationStandard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-      ),
-      child: Padding(
-        padding: AppConstants.containerPaddingLarge,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Recurring Settings',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: AppConstants.textSizeXLarge.sp,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.primaryColor,
-              ),
-            ),
-            SizedBox(height: AppConstants.spacingLarge.h),
+    final colorScheme = Theme.of(context).colorScheme;
 
+    return CustomCard.withTitle(
+      title: 'Recurring Settings',
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             // Frequency selection
             CustomDropdownField<String>(
               value: _selectedFrequency.displayName,
@@ -210,7 +199,10 @@ class _RecurringExpenseConfigState extends State<RecurringExpenseConfig> {
                 },
               ),
             if (_selectedEndDate == null)
-              OutlinedButton.icon(
+              SubmitButton.outlined(
+                text: 'Set End Date',
+                icon: Icons.date_range,
+                borderRadius: AppConstants.borderRadiusMedium,
                 onPressed: () {
                   final now = DateTime.now().add(const Duration(days: 30));
                   setState(() {
@@ -218,29 +210,6 @@ class _RecurringExpenseConfigState extends State<RecurringExpenseConfig> {
                   });
                   widget.onEndDateChanged(now);
                 },
-                icon: Icon(
-                  Icons.date_range,
-                  size: AppConstants.iconSizeMedium.sp,
-                ),
-                label: Text(
-                  'Set End Date',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: AppConstants.textSizeMedium.sp,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.primaryColor,
-                  side: const BorderSide(color: AppTheme.primaryColor),
-                  padding: EdgeInsets.symmetric(
-                    vertical: AppConstants.spacingMedium.h,
-                    horizontal: AppConstants.spacingLarge.w,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                ),
               ),
             if (_selectedEndDate != null) ...[
               SizedBox(height: AppConstants.spacingSmall.h),
@@ -254,22 +223,21 @@ class _RecurringExpenseConfigState extends State<RecurringExpenseConfig> {
                 icon: Icon(
                   Icons.clear,
                   size: AppConstants.iconSizeSmall.sp,
-                  color: Colors.red.shade700,
+                  color: colorScheme.error,
                 ),
                 label: Text(
                   'Remove End Date',
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: AppConstants.textSizeSmall.sp,
-                    color: Colors.red.shade700,
+                    color: colorScheme.error,
                   ),
                 ),
               ),
             ],
           ],
         ),
-      ),
-    );
+      );
   }
 
   RecurringFrequency? _getFrequencyFromDisplayName(String name) {

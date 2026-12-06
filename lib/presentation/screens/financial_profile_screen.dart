@@ -3,11 +3,13 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../domain/entities/user_behavior_profile.dart';
 import '../../domain/repositories/user_behavior_repository.dart';
+import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
+import '../utils/snackbar_utils.dart';
+import '../widgets/app_progress_bar.dart';
 import '../widgets/custom_card.dart';
 import '../widgets/custom_dropdown_field.dart';
 import '../widgets/submit_button.dart';
-import '../utils/app_constants.dart';
-import '../utils/app_theme.dart';
 
 class FinancialProfileScreen extends StatefulWidget {
   final UserBehaviorProfile? existingProfile;
@@ -30,7 +32,6 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
   int _currentStep = 0;
   final int _totalSteps = 3;
 
-  // Form controllers and state
   IncomeStability _selectedIncomeStability = IncomeStability.stable;
   SpendingMentality _selectedSpendingMentality = SpendingMentality.balanced;
   RiskAppetite _selectedRiskAppetite = RiskAppetite.medium;
@@ -43,7 +44,6 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
       FinancialStressLevel.moderate;
   Occupation _selectedOccupation = Occupation.employed;
 
-  // Data consent preferences
   bool _dataConsentAccepted = false;
 
   @override
@@ -61,9 +61,6 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
   void _initializeFromExistingProfile() {
     if (widget.existingProfile != null) {
       final profile = widget.existingProfile!;
-      debugPrint('financial_profile_screen: Diagnostic output redacted');
-      debugPrint('financial_profile_screen: Diagnostic output redacted');
-
       setState(() {
         _selectedIncomeStability = profile.incomeStability;
         _selectedSpendingMentality = profile.spendingMentality;
@@ -75,22 +72,15 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
         _selectedOccupation = profile.occupation;
         _dataConsentAccepted = profile.hasDataConsent;
       });
-
-      debugPrint('financial_profile_screen: Diagnostic output redacted');
-    } else {
-      debugPrint(
-          '📊 FinancialProfileScreen: No existing profile found, using default values');
     }
   }
 
   void _nextStep() {
-    // Validate data consent on the last step
     if (_currentStep == _totalSteps - 1 && !_dataConsentAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the data usage policy to continue.'),
-          backgroundColor: AppTheme.errorColor,
-        ),
+      SnackbarUtils.showError(
+        context,
+        'Please accept the data usage policy to continue.',
+        floating: false,
       );
       return;
     }
@@ -122,12 +112,10 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     if (!_dataConsentAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text('Please accept the data usage policy to save your profile.'),
-          backgroundColor: AppTheme.errorColor,
-        ),
+      SnackbarUtils.showError(
+        context,
+        'Please accept the data usage policy to save your profile.',
+        floating: false,
       );
       return;
     }
@@ -137,14 +125,13 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
     });
 
     try {
-      // First, clean up any duplicate profiles for this user
       await widget.userBehaviorRepository
           .cleanupDuplicateProfiles('guest_user');
 
       final profile = UserBehaviorProfile(
         id: widget.existingProfile?.id ??
             DateTime.now().millisecondsSinceEpoch.toString(),
-        userId: 'guest_user', // Use guest user ID
+        userId: 'guest_user',
         incomeStability: _selectedIncomeStability,
         spendingMentality: _selectedSpendingMentality,
         riskAppetite: _selectedRiskAppetite,
@@ -162,21 +149,19 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
       await widget.userBehaviorRepository.saveUserBehaviorProfile(profile);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Financial profile saved successfully!'),
-            backgroundColor: AppTheme.successColor,
-          ),
+        SnackbarUtils.showSuccess(
+          context,
+          'Financial profile saved successfully!',
+          floating: false,
         );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error saving profile: $e'),
-            backgroundColor: AppTheme.errorColor,
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error saving profile: $e',
+          floating: false,
         );
       }
     } finally {
@@ -190,8 +175,12 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Your Financial Profile',
@@ -214,7 +203,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
                       'Step ${_currentStep + 1} of $_totalSteps',
                       style: TextStyle(
                         fontSize: AppConstants.textSizeSmall.sp,
-                        color: AppTheme.greyTextLight,
+                        color: appColors.textSecondary,
                       ),
                     ),
                     Text(
@@ -222,29 +211,19 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
                       style: TextStyle(
                         fontSize: AppConstants.textSizeSmall.sp,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.primaryColor,
+                        color: colorScheme.primary,
                       ),
                     ),
                   ],
                 ),
               ),
               SizedBox(height: AppConstants.spacingMedium.h),
-              Container(
-                margin: AppConstants.screenPaddingHorizontal,
-                height: 4.h,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2.r),
-                ),
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: (_currentStep + 1) / _totalSteps,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryColor,
-                      borderRadius: BorderRadius.circular(2.r),
-                    ),
-                  ),
+              Padding(
+                padding: AppConstants.screenPaddingHorizontal,
+                child: AppProgressBar(
+                  value: (_currentStep + 1) / _totalSteps,
+                  color: colorScheme.primary,
+                  height: 4.0,
                 ),
               ),
               SizedBox(height: AppConstants.spacingMedium.h),
@@ -268,7 +247,66 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
     );
   }
 
+  Widget _buildProfileQuestionCard<T>({
+    required String title,
+    required IconData icon,
+    Color? accentColor,
+    required T value,
+    required List<T> items,
+    required String labelText,
+    required String description,
+    required ValueChanged<T> onChanged,
+    required String Function(T) itemLabelBuilder,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+    final effectiveAccent = accentColor ?? colorScheme.primary;
+
+    return CustomCard.withTitle(
+      title: title,
+      icon: icon,
+      iconColor: effectiveAccent,
+      margin: EdgeInsets.zero,
+      child: Column(
+        children: [
+          CustomDropdownField<T>(
+            value: value,
+            items: items,
+            labelText: labelText,
+            onChanged: (selected) {
+              if (selected != null) {
+                onChanged(selected);
+              }
+            },
+            itemLabelBuilder: itemLabelBuilder,
+          ),
+          SizedBox(height: AppConstants.spacingMedium.h),
+          Container(
+            width: double.infinity,
+            padding: AppConstants.containerPaddingMedium,
+            decoration: BoxDecoration(
+              color: effectiveAccent
+                  .withValues(alpha: AppConstants.opacityOverlay),
+              borderRadius:
+                  BorderRadius.circular(AppConstants.borderRadiusMedium.r),
+            ),
+            child: Text(
+              description,
+              style: TextStyle(
+                fontSize: AppConstants.textSizeSmall.sp,
+                color: appColors.textSecondary,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildIncomeAndRiskStep() {
+    final appColors = context.appColors;
+
     return SingleChildScrollView(
       padding: AppConstants.screenPadding,
       child: Column(
@@ -280,244 +318,73 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             Icons.trending_up_rounded,
           ),
           SizedBox(height: AppConstants.spacingXLarge.h),
-          CustomCard.withTitle(
+          _buildProfileQuestionCard<IncomeStability>(
             title: 'Income Stability',
             icon: Icons.work_rounded,
-            iconColor: AppTheme.primaryColor,
-            child: Column(
-              children: [
-                CustomDropdownField<IncomeStability>(
-                  value: _selectedIncomeStability,
-                  items: IncomeStability.values,
-                  labelText: 'How stable is your income?',
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedIncomeStability = value;
-                      });
-                    }
-                  },
-                  itemLabelBuilder: (item) => item.displayName,
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Container(
-                  padding: AppConstants.containerPaddingMedium,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                  child: Text(
-                    _selectedIncomeStability.description,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            value: _selectedIncomeStability,
+            items: IncomeStability.values,
+            labelText: 'How stable is your income?',
+            description: _selectedIncomeStability.description,
+            onChanged: (v) => setState(() => _selectedIncomeStability = v),
+            itemLabelBuilder: (item) => item.displayName,
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
-          CustomCard.withTitle(
+          _buildProfileQuestionCard<FinancialPriority>(
             title: 'Financial Priority',
             icon: Icons.priority_high_rounded,
-            iconColor: AppTheme.primaryColor,
-            child: Column(
-              children: [
-                CustomDropdownField<FinancialPriority>(
-                  value: _selectedFinancialPriority,
-                  items: FinancialPriority.values,
-                  labelText: 'What is your current financial priority?',
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedFinancialPriority = value;
-                      });
-                    }
-                  },
-                  itemLabelBuilder: (item) => item.displayName,
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Container(
-                  padding: AppConstants.containerPaddingMedium,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                  child: Text(
-                    _selectedFinancialPriority.description,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            value: _selectedFinancialPriority,
+            items: FinancialPriority.values,
+            labelText: 'What is your current financial priority?',
+            description: _selectedFinancialPriority.description,
+            onChanged: (v) => setState(() => _selectedFinancialPriority = v),
+            itemLabelBuilder: (item) => item.displayName,
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
-          CustomCard.withTitle(
+          _buildProfileQuestionCard<SavingHabit>(
             title: 'Saving Habit',
             icon: Icons.savings_rounded,
-            iconColor: AppTheme.primaryColor,
-            child: Column(
-              children: [
-                CustomDropdownField<SavingHabit>(
-                  value: _selectedSavingHabit,
-                  items: SavingHabit.values,
-                  labelText: 'How often do you save?',
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedSavingHabit = value;
-                      });
-                    }
-                  },
-                  itemLabelBuilder: (item) => item.displayName,
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Container(
-                  padding: AppConstants.containerPaddingMedium,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                  child: Text(
-                    _selectedSavingHabit.description,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            value: _selectedSavingHabit,
+            items: SavingHabit.values,
+            labelText: 'How often do you save?',
+            description: _selectedSavingHabit.description,
+            onChanged: (v) => setState(() => _selectedSavingHabit = v),
+            itemLabelBuilder: (item) => item.displayName,
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
-          CustomCard.withTitle(
+          _buildProfileQuestionCard<FinancialStressLevel>(
             title: 'Financial Stress Level',
             icon: Icons.sentiment_satisfied_alt_rounded,
-            iconColor: AppTheme.warningColor,
-            child: Column(
-              children: [
-                CustomDropdownField<FinancialStressLevel>(
-                  value: _selectedFinancialStressLevel,
-                  items: FinancialStressLevel.values,
-                  labelText: 'How stressed do you feel about your finances?',
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedFinancialStressLevel = value;
-                      });
-                    }
-                  },
-                  itemLabelBuilder: (item) => item.displayName,
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Container(
-                  padding: AppConstants.containerPaddingMedium,
-                  decoration: BoxDecoration(
-                    color: AppTheme.warningColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                  child: Text(
-                    _selectedFinancialStressLevel.description,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            accentColor: appColors.warning,
+            value: _selectedFinancialStressLevel,
+            items: FinancialStressLevel.values,
+            labelText: 'How stressed do you feel about your finances?',
+            description: _selectedFinancialStressLevel.description,
+            onChanged: (v) =>
+                setState(() => _selectedFinancialStressLevel = v),
+            itemLabelBuilder: (item) => item.displayName,
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
-          CustomCard.withTitle(
+          _buildProfileQuestionCard<Occupation>(
             title: 'Occupation',
             icon: Icons.work_rounded,
-            iconColor: AppTheme.primaryColor,
-            child: Column(
-              children: [
-                CustomDropdownField<Occupation>(
-                  value: _selectedOccupation,
-                  items: Occupation.values,
-                  labelText: 'What is your current occupation?',
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedOccupation = value;
-                      });
-                    }
-                  },
-                  itemLabelBuilder: (item) => item.displayName,
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Container(
-                  padding: AppConstants.containerPaddingMedium,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                  child: Text(
-                    _selectedOccupation.description,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            value: _selectedOccupation,
+            items: Occupation.values,
+            labelText: 'What is your current occupation?',
+            description: _selectedOccupation.description,
+            onChanged: (v) => setState(() => _selectedOccupation = v),
+            itemLabelBuilder: (item) => item.displayName,
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
-          CustomCard.withTitle(
+          _buildProfileQuestionCard<RiskAppetite>(
             title: 'Risk Appetite',
             icon: Icons.psychology_rounded,
-            iconColor: AppTheme.warningColor,
-            child: Column(
-              children: [
-                CustomDropdownField<RiskAppetite>(
-                  value: _selectedRiskAppetite,
-                  items: RiskAppetite.values,
-                  labelText: 'Your comfort level with financial risk',
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedRiskAppetite = value;
-                      });
-                    }
-                  },
-                  itemLabelBuilder: (item) => item.displayName,
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Container(
-                  padding: AppConstants.containerPaddingMedium,
-                  decoration: BoxDecoration(
-                    color: AppTheme.warningColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                  child: Text(
-                    _selectedRiskAppetite.description,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            accentColor: appColors.warning,
+            value: _selectedRiskAppetite,
+            items: RiskAppetite.values,
+            labelText: 'Your comfort level with financial risk',
+            description: _selectedRiskAppetite.description,
+            onChanged: (v) => setState(() => _selectedRiskAppetite = v),
+            itemLabelBuilder: (item) => item.displayName,
           ),
         ],
       ),
@@ -536,44 +403,15 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             Icons.shopping_cart_rounded,
           ),
           SizedBox(height: AppConstants.spacingXLarge.h),
-          CustomCard.withTitle(
+          _buildProfileQuestionCard<SpendingMentality>(
             title: 'Spending Mentality',
             icon: Icons.psychology_rounded,
-            iconColor: AppTheme.primaryColor,
-            child: Column(
-              children: [
-                CustomDropdownField<SpendingMentality>(
-                  value: _selectedSpendingMentality,
-                  items: SpendingMentality.values,
-                  labelText: 'How would you describe your spending style?',
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedSpendingMentality = value;
-                      });
-                    }
-                  },
-                  itemLabelBuilder: (item) => item.displayName,
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Container(
-                  padding: AppConstants.containerPaddingMedium,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                  child: Text(
-                    _selectedSpendingMentality.description,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            value: _selectedSpendingMentality,
+            items: SpendingMentality.values,
+            labelText: 'How would you describe your spending style?',
+            description: _selectedSpendingMentality.description,
+            onChanged: (v) => setState(() => _selectedSpendingMentality = v),
+            itemLabelBuilder: (item) => item.displayName,
           ),
         ],
       ),
@@ -581,6 +419,9 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
   }
 
   Widget _buildFinancialLiteracyStep() {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+
     return SingleChildScrollView(
       padding: AppConstants.screenPadding,
       child: Column(
@@ -592,56 +433,29 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             Icons.psychology_rounded,
           ),
           SizedBox(height: AppConstants.spacingXLarge.h),
-          CustomCard.withTitle(
+          _buildProfileQuestionCard<FinancialLiteracyLevel>(
             title: 'Financial Knowledge Level',
             icon: Icons.school_rounded,
-            iconColor: AppTheme.primaryColor,
-            child: Column(
-              children: [
-                CustomDropdownField<FinancialLiteracyLevel>(
-                  value: _selectedFinancialLiteracy,
-                  items: FinancialLiteracyLevel.values,
-                  labelText: 'How would you rate your financial knowledge?',
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedFinancialLiteracy = value;
-                      });
-                    }
-                  },
-                  itemLabelBuilder: (item) => item.displayName,
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Container(
-                  padding: AppConstants.containerPaddingMedium,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                  ),
-                  child: Text(
-                    _selectedFinancialLiteracy.description,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            value: _selectedFinancialLiteracy,
+            items: FinancialLiteracyLevel.values,
+            labelText: 'How would you rate your financial knowledge?',
+            description: _selectedFinancialLiteracy.description,
+            onChanged: (v) => setState(() => _selectedFinancialLiteracy = v),
+            itemLabelBuilder: (item) => item.displayName,
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
           CustomCard.withTitle(
             title: 'Data Privacy & Consent',
             icon: Icons.privacy_tip_rounded,
-            iconColor: AppTheme.warningColor,
+            iconColor: appColors.warning,
+            margin: EdgeInsets.zero,
             child: Column(
               children: [
                 Container(
                   padding: AppConstants.containerPaddingMedium,
                   decoration: BoxDecoration(
-                    color: AppTheme.warningColor.withValues(alpha: 0.1),
+                    color: appColors.warning
+                        .withValues(alpha: AppConstants.opacityOverlay),
                     borderRadius: BorderRadius.circular(
                         AppConstants.borderRadiusMedium.r),
                   ),
@@ -649,7 +463,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
                     'We collect your financial data to provide personalized insights and recommendations. Your data is encrypted, never sold to third parties, and you can delete it anytime. By continuing, you consent to our data collection and usage practices.',
                     style: TextStyle(
                       fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextDark,
+                      color: appColors.textSecondary,
                     ),
                   ),
                 ),
@@ -668,7 +482,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
                       _dataConsentAccepted = value ?? false;
                     });
                   },
-                  activeColor: AppTheme.primaryColor,
+                  activeColor: colorScheme.primary,
                   contentPadding: EdgeInsets.zero,
                 ),
               ],
@@ -680,61 +494,63 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
   }
 
   Widget _buildStepHeader(String title, String subtitle, IconData icon) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+
+    return Row(
       children: [
-        Row(
-          children: [
-            Container(
-              padding: EdgeInsets.all(AppConstants.spacingMedium.w),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                borderRadius:
-                    BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+        Container(
+          padding: AppConstants.containerPaddingMedium,
+          decoration: BoxDecoration(
+            color:
+                colorScheme.primary.withValues(alpha: AppConstants.opacityOverlay),
+            borderRadius:
+                BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+          ),
+          child: Icon(
+            icon,
+            color: colorScheme.primary,
+            size: AppConstants.iconSizeLarge.sp,
+          ),
+        ),
+        SizedBox(width: AppConstants.spacingMedium.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: AppConstants.textSizeXLarge.sp,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              child: Icon(
-                icon,
-                color: AppTheme.primaryColor,
-                size: AppConstants.iconSizeLarge.sp,
+              SizedBox(height: AppConstants.spacingXSmall.h),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: AppConstants.textSizeSmall.sp,
+                  color: appColors.textSecondary,
+                ),
               ),
-            ),
-            SizedBox(width: AppConstants.spacingMedium.w),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeXLarge.sp,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: AppConstants.spacingXSmall.h),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextLight,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
   }
 
   Widget _buildNavigationButtons() {
+    final theme = Theme.of(context);
+    final appColors = context.appColors;
+
     return Container(
       padding: AppConstants.screenPadding,
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
+            color: appColors.shadow.withValues(alpha: AppConstants.opacityOverlay),
             blurRadius: 10.r,
             offset: Offset(0, -5.h),
           ),
@@ -744,20 +560,9 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
         children: [
           if (_currentStep > 0) ...[
             Expanded(
-              child: OutlinedButton(
+              child: SubmitButton.outlined(
+                text: 'Previous',
                 onPressed: _previousStep,
-                style: OutlinedButton.styleFrom(
-                  padding: EdgeInsets.symmetric(
-                      vertical: AppConstants.spacingLarge.h),
-                  side: const BorderSide(color: AppTheme.primaryColor),
-                ),
-                child: Text(
-                  'Previous',
-                  style: TextStyle(
-                    fontSize: AppConstants.textSizeMedium.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
               ),
             ),
             SizedBox(width: AppConstants.spacingMedium.w),

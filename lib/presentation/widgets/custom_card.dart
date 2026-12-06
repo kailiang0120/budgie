@@ -1,37 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../utils/app_theme.dart';
+
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
 
 class CustomCard extends StatelessWidget {
   final Widget child;
-
   final Color? color;
-
   final double elevation;
-
   final double borderRadius;
-
   final EdgeInsetsGeometry? padding;
-
   final EdgeInsetsGeometry? margin;
-
   final Border? border;
-
   final VoidCallback? onTap;
-
   final bool showSplash;
-
   final double? width;
-
   final double? height;
 
   const CustomCard({
     super.key,
     required this.child,
     this.color,
-    this.elevation = 2.0,
-    this.borderRadius = 15.0,
+    this.elevation = AppConstants.elevationStandard,
+    this.borderRadius = AppConstants.borderRadiusLarge,
     this.padding,
     this.margin,
     this.border,
@@ -41,17 +32,19 @@ class CustomCard extends StatelessWidget {
     this.height,
   });
 
-  // Default responsive padding and margin
   EdgeInsetsGeometry get _defaultPadding => AppConstants.containerPaddingLarge;
   EdgeInsetsGeometry get _defaultMargin => AppConstants.cardMarginStandard;
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = color ?? Theme.of(context).cardColor;
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final shadowColor = isDarkMode
-        ? Colors.black.withAlpha((255 * AppConstants.opacityLow).toInt())
-        : Colors.black.withAlpha((255 * AppConstants.opacityOverlay).toInt());
+    final theme = Theme.of(context);
+    final appColors = context.appColors;
+    final effectiveColor = color ?? theme.cardColor;
+    final isDarkMode = theme.brightness == Brightness.dark;
+    final shadowColor = appColors.shadow.withAlpha(
+      (255 * (isDarkMode ? AppConstants.opacityHigh : AppConstants.opacityOverlay))
+          .toInt(),
+    );
 
     final card = Container(
       width: width?.w,
@@ -96,13 +89,14 @@ class CustomCard extends StatelessWidget {
           );
   }
 
-  /// Create a card with a title
+  /// Create a card with a title (and optional leading icon + trailing action)
   factory CustomCard.withTitle({
     Key? key,
     required String title,
     required Widget child,
     IconData? icon,
     Color? iconColor,
+    Widget? trailing,
     Color? color,
     double? elevation,
     double? borderRadius,
@@ -127,9 +121,8 @@ class CustomCard extends StatelessWidget {
       width: width,
       height: height,
       child: Builder(builder: (context) {
-        final titleColor = Theme.of(context).brightness == Brightness.dark
-            ? Colors.white
-            : Colors.black87;
+        final theme = Theme.of(context);
+        final colorScheme = theme.colorScheme;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,20 +132,27 @@ class CustomCard extends StatelessWidget {
                 if (icon != null) ...[
                   Icon(
                     icon,
-                    color: iconColor ?? AppTheme.primaryColor,
+                    color: iconColor ?? colorScheme.primary,
                     size: AppConstants.iconSizeMedium.sp,
                   ),
                   SizedBox(width: AppConstants.spacingSmall.w),
                 ],
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: AppConstants.textSizeXLarge.sp,
-                    fontWeight: FontWeight.w500,
-                    color: titleColor,
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: AppConstants.textSizeXLarge.sp,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurface,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (trailing != null) ...[
+                  SizedBox(width: AppConstants.spacingSmall.w),
+                  trailing,
+                ],
               ],
             ),
             SizedBox(height: AppConstants.spacingLarge.h),
@@ -193,27 +193,29 @@ class CustomCard extends StatelessWidget {
       showSplash: showSplash,
       width: width,
       height: height,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          child,
-          SizedBox(height: AppConstants.spacingLarge.h),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: onActionPressed,
-              icon: Icon(
-                actionIcon ?? Icons.arrow_forward,
-                size: AppConstants.iconSizeSmall.sp,
-              ),
-              label: Text(actionText),
-              style: TextButton.styleFrom(
-                foregroundColor: AppTheme.primaryColor,
+      child: Builder(builder: (context) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            child,
+            SizedBox(height: AppConstants.spacingLarge.h),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onActionPressed,
+                icon: Icon(
+                  actionIcon ?? Icons.arrow_forward,
+                  size: AppConstants.iconSizeSmall.sp,
+                ),
+                label: Text(actionText),
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      }),
     );
   }
 }

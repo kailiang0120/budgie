@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/constants/routes.dart';
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
 
 class BottomNavBar extends StatelessWidget {
   final int currentIndex;
@@ -42,15 +43,13 @@ class BottomNavBar extends StatelessWidget {
       Routes.settings,
     ];
 
-    final primaryColor = Theme.of(context).colorScheme.primary;
-    final textColor = Theme.of(context).colorScheme.onSurface;
-
-    // Create a more distinct background for the nav bar
-    final backgroundColor = Theme.of(context).brightness == Brightness.dark
-        ? Color.lerp(Theme.of(context).colorScheme.surface, Colors.black,
-            AppConstants.opacityLow)!
-        : Color.lerp(
-            Theme.of(context).colorScheme.surface, Colors.blueGrey, 0.0)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+    final primaryColor = colorScheme.primary;
+    final textColor = colorScheme.onSurface;
+    final backgroundColor = appColors.navBarBackground;
+    final shadowColor =
+        appColors.shadow.withAlpha((255 * AppConstants.opacityLow).toInt());
 
     return SizedBox(
       height: 95.h,
@@ -60,7 +59,7 @@ class BottomNavBar extends StatelessWidget {
           // Custom painted background with notch
           Positioned.fill(
             child: CustomPaint(
-              painter: _NavBarPainter(backgroundColor),
+              painter: _NavBarPainter(backgroundColor, shadowColor),
             ),
           ),
           // Enhanced nav bar icons with smooth animations
@@ -193,8 +192,9 @@ class BottomNavBar extends StatelessWidget {
 
 class _NavBarPainter extends CustomPainter {
   final Color backgroundColor;
+  final Color shadowColor;
 
-  const _NavBarPainter(this.backgroundColor);
+  const _NavBarPainter(this.backgroundColor, this.shadowColor);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -243,11 +243,12 @@ class _NavBarPainter extends CustomPainter {
     path.lineTo(0, barHeight);
     path.close();
 
-    canvas.drawShadow(
-        path, Colors.black.withAlpha((255 * 0.15).toInt()), 8.r, true);
+    canvas.drawShadow(path, shadowColor, 8.r, true);
     canvas.drawPath(path, paint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _NavBarPainter oldDelegate) =>
+      oldDelegate.backgroundColor != backgroundColor ||
+      oldDelegate.shadowColor != shadowColor;
 }

@@ -1,33 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
-import '../utils/app_theme.dart';
+
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
+import 'submit_button.dart';
 
-/// 日期和时间选择器组件 - Responsive Design
+/// Date and time picker field widget - Responsive Design.
 class DateTimePickerField extends StatelessWidget {
-  /// 当前选择的日期时间
   final DateTime dateTime;
-
-  /// 日期变更回调
   final Function(DateTime) onDateChanged;
-
-  /// 时间变更回调
   final Function(DateTime) onTimeChanged;
-
-  /// 设置为当前时间的回调
   final Function() onCurrentTimePressed;
-
-  /// 主题色
   final Color? themeColor;
-
-  /// 日期格式
   final DateFormat? dateFormat;
-
-  /// 时间格式
   final DateFormat? timeFormat;
-
-  /// 是否显示"当前时间"按钮
   final bool showCurrentTimeButton;
 
   const DateTimePickerField({
@@ -44,12 +31,14 @@ class DateTimePickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveThemeColor = themeColor ?? AppTheme.primaryColor;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
+    final effectiveThemeColor = themeColor ?? colorScheme.primary;
     final effectiveDateFormat =
         dateFormat ?? DateFormat(AppConstants.dateFormat);
     final effectiveTimeFormat =
         timeFormat ?? DateFormat(AppConstants.timeFormat);
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -65,11 +54,8 @@ class DateTimePickerField extends StatelessWidget {
                     vertical: AppConstants.spacingMedium.h,
                   ),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    border: Border.all(
-                        color: isDarkMode
-                            ? Colors.grey.shade700
-                            : Colors.grey.shade400),
+                    color: theme.cardColor,
+                    border: Border.all(color: appColors.borderSubtle),
                     borderRadius: BorderRadius.only(
                       topLeft:
                           Radius.circular(AppConstants.borderRadiusMedium.r),
@@ -83,12 +69,15 @@ class DateTimePickerField extends StatelessWidget {
                           color: effectiveThemeColor,
                           size: AppConstants.iconSizeMedium.sp),
                       SizedBox(width: AppConstants.spacingSmall.w),
-                      Text(
-                        effectiveDateFormat.format(dateTime),
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: AppConstants.textSizeMedium.sp,
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                      Flexible(
+                        child: Text(
+                          effectiveDateFormat.format(dateTime),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: AppConstants.textSizeMedium.sp,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -98,8 +87,8 @@ class DateTimePickerField extends StatelessWidget {
             ),
             Container(
               width: 1.w,
-              height: AppConstants.componentHeightStandard * 0.8,
-              color: isDarkMode ? Colors.grey.shade700 : Colors.grey.shade400,
+              height: AppConstants.componentHeightStandard.h * 0.8,
+              color: appColors.borderSubtle,
             ),
             Expanded(
               child: InkWell(
@@ -110,11 +99,8 @@ class DateTimePickerField extends StatelessWidget {
                     vertical: AppConstants.spacingMedium.h,
                   ),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    border: Border.all(
-                        color: isDarkMode
-                            ? Colors.grey.shade700
-                            : Colors.grey.shade400),
+                    color: theme.cardColor,
+                    border: Border.all(color: appColors.borderSubtle),
                     borderRadius: BorderRadius.only(
                       topRight:
                           Radius.circular(AppConstants.borderRadiusMedium.r),
@@ -128,12 +114,15 @@ class DateTimePickerField extends StatelessWidget {
                           color: effectiveThemeColor,
                           size: AppConstants.iconSizeMedium.sp),
                       SizedBox(width: AppConstants.spacingSmall.w),
-                      Text(
-                        effectiveTimeFormat.format(dateTime),
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: AppConstants.textSizeMedium.sp,
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                      Flexible(
+                        child: Text(
+                          effectiveTimeFormat.format(dateTime),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: AppConstants.textSizeMedium.sp,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -145,27 +134,14 @@ class DateTimePickerField extends StatelessWidget {
         ),
         if (showCurrentTimeButton) ...[
           SizedBox(height: AppConstants.spacingSmall.h),
-          ElevatedButton.icon(
+          SubmitButton(
+            text: AppConstants.currentTimeButtonText,
+            icon: Icons.access_time,
+            isLoading: false,
+            color: effectiveThemeColor,
+            borderRadius: AppConstants.borderRadiusMedium,
+            height: AppConstants.componentHeightStandard,
             onPressed: onCurrentTimePressed,
-            icon: Icon(Icons.access_time, size: AppConstants.iconSizeSmall.sp),
-            label: Text(
-              AppConstants.currentTimeButtonText,
-              style: TextStyle(
-                fontSize: AppConstants.textSizeMedium.sp,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: effectiveThemeColor,
-              foregroundColor: Colors.white,
-              elevation: AppConstants.elevationSmall,
-              padding:
-                  EdgeInsets.symmetric(vertical: AppConstants.spacingMedium.h),
-              shape: RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-              ),
-            ),
           ),
         ],
       ],
@@ -181,9 +157,9 @@ class DateTimePickerField extends StatelessWidget {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: themeColor,
-            ),
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+                  primary: themeColor,
+                ),
           ),
           child: child!,
         );
@@ -208,9 +184,9 @@ class DateTimePickerField extends StatelessWidget {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: themeColor,
-            ),
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+                  primary: themeColor,
+                ),
           ),
           child: child!,
         );

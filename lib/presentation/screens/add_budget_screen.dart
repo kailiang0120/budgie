@@ -8,6 +8,9 @@ import '../viewmodels/expenses_viewmodel.dart';
 import '../utils/app_theme.dart';
 import '../utils/app_constants.dart';
 import '../utils/category_manager.dart';
+import '../utils/dialog_utils.dart';
+import '../utils/snackbar_utils.dart';
+import '../widgets/app_progress_bar.dart';
 import '../widgets/custom_card.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/submit_button.dart';
@@ -412,12 +415,11 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(AppConstants.budgetSavedMessage),
-          backgroundColor: AppTheme.primaryColor,
-          duration: Duration(seconds: 2),
-        ),
+      SnackbarUtils.showInfo(
+        context,
+        AppConstants.budgetSavedMessage,
+        duration: const Duration(seconds: 2),
+        floating: false,
       );
 
       // Use Future.delayed to ensure budget update before returning to previous page
@@ -430,12 +432,11 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error: ${e.toString()}',
+          duration: const Duration(seconds: 3),
+          floating: false,
         );
       }
     } finally {
@@ -531,14 +532,17 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
     }
 
     final currencySymbol = CurrencyFormatter.getCurrencySymbol(_currency);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           AppConstants.setBudgetTitle,
           style: TextStyle(
-            color: Theme.of(context).textTheme.titleLarge?.color,
+            color: theme.textTheme.titleLarge?.color,
           ),
         ),
         centerTitle: true,
@@ -547,7 +551,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
           if (budgetVM.budget != null)
             IconButton(
               icon: const Icon(Icons.delete),
-              color: Colors.red,
+              color: colorScheme.error,
               onPressed: () => _showDeleteConfirmation(context),
               tooltip: 'Delete Budget',
             ),
@@ -556,13 +560,13 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: EdgeInsets.all(AppConstants.spacingLarge.w),
+          padding: AppConstants.screenPadding,
           children: [
             // Total budget card
             CustomCard.withTitle(
               title: 'Total Budget',
               icon: Icons.account_balance_wallet,
-              iconColor: AppTheme.primaryColor,
+              iconColor: colorScheme.primary,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -604,11 +608,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                     style: TextStyle(
                                       fontFamily: AppTheme.fontFamily,
                                       fontSize: AppConstants.textSizeMedium.sp,
-                                      color: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.color
-                                          ?.withValues(alpha: 0.7),
+                                      color: appColors.textSecondary,
                                     ),
                                   ),
                                   Text(
@@ -622,17 +622,11 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                 ],
                               ),
                               SizedBox(height: AppConstants.spacingSmall.h),
-                              LinearProgressIndicator(
+                              AppProgressBar(
                                 value: total > 0 ? totalAllocated / total : 0,
-                                backgroundColor: Colors.grey.shade200,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  percentage > 100
-                                      ? AppTheme.errorColor
-                                      : AppTheme.primaryColor,
-                                ),
-                                minHeight: 8,
-                                borderRadius: BorderRadius.circular(
-                                    AppConstants.borderRadiusSmall.r),
+                                color: percentage > 100
+                                    ? colorScheme.error
+                                    : colorScheme.primary,
                               ),
 
                               // Show total percentage allocated
@@ -648,10 +642,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                       fontFamily: AppTheme.fontFamily,
                                       fontSize: AppConstants.textSizeMedium.sp,
                                       fontWeight: FontWeight.w500,
-                                      color: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.color,
+                                      color: colorScheme.onSurface,
                                     ),
                                   ),
                                   Builder(builder: (context) {
@@ -659,10 +650,10 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                         _getTotalAllocatedPercentage();
                                     final Color textColor =
                                         totalPercentage > 100
-                                            ? Colors.red
+                                            ? colorScheme.error
                                             : totalPercentage == 100
-                                                ? Colors.green
-                                                : Colors.orange;
+                                                ? appColors.success
+                                                : appColors.warning;
 
                                     return Text(
                                       '${totalPercentage.toStringAsFixed(1)}%',
@@ -683,19 +674,14 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                     _getTotalAllocatedPercentage();
                                 final Color progressColor =
                                     totalPercentage > 100
-                                        ? Colors.red
+                                        ? colorScheme.error
                                         : totalPercentage == 100
-                                            ? Colors.green
-                                            : Colors.orange;
+                                            ? appColors.success
+                                            : appColors.warning;
 
-                                return LinearProgressIndicator(
+                                return AppProgressBar(
                                   value: totalPercentage / 100,
-                                  backgroundColor: Colors.grey.shade200,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      progressColor),
-                                  minHeight: 8,
-                                  borderRadius: BorderRadius.circular(
-                                      AppConstants.borderRadiusSmall.r),
+                                  color: progressColor,
                                 );
                               }),
                             ],
@@ -717,7 +703,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                 return CustomCard.withTitle(
                   title: 'Savings',
                   icon: Icons.savings,
-                  iconColor: AppTheme.primaryColor,
+                  iconColor: colorScheme.primary,
                   child: Container(
                     padding: EdgeInsets.symmetric(
                         vertical: AppConstants.spacingLarge.h),
@@ -731,8 +717,8 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                             fontSize: AppConstants.textSizeHuge.sp,
                             fontWeight: FontWeight.bold,
                             color: savings > 0
-                                ? AppTheme.successColor
-                                : Colors.grey,
+                                ? appColors.success
+                                : appColors.textMuted,
                           ),
                         ),
                         SizedBox(height: AppConstants.spacingSmall.h),
@@ -744,8 +730,8 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                             fontFamily: AppTheme.fontFamily,
                             fontSize: AppConstants.textSizeMedium.sp,
                             color: savings > 0
-                                ? AppTheme.successColor
-                                : Colors.grey,
+                                ? appColors.success
+                                : appColors.textMuted,
                           ),
                         ),
                       ],
@@ -761,7 +747,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
             CustomCard.withTitle(
               title: 'Category Budgets',
               icon: Icons.category,
-              iconColor: AppTheme.primaryColor,
+              iconColor: colorScheme.primary,
               child: Column(
                 children: _budgetCategoryIds.map((catId) {
                   final category = CategoryManager.getCategoryFromId(catId);
@@ -775,7 +761,6 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                       ? CategoryManager.getName(category)
                       : CategoryManager.getNameFromId(catId);
 
-                  // 获取该类别的剩余预算（如果有）
                   final categoryBudget = Provider.of<BudgetViewModel>(context)
                       .budget
                       ?.categories[catId];
@@ -790,10 +775,10 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
 
                   // status color based on remaining budget
                   final statusColor = remainingBudget <= 0
-                      ? Colors.red
+                      ? colorScheme.error
                       : budgetPercentage < 0.3
-                          ? Colors.orange
-                          : Colors.green.shade700;
+                          ? appColors.warning
+                          : appColors.success;
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -805,18 +790,18 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Container(
-                              width: 40,
-                              height: 40,
+                              width: 40.w,
+                              height: 40.h,
                               decoration: BoxDecoration(
                                 color: categoryColor
-                                    .withAlpha((255 * 0.1).toInt()),
+                                    .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
                                 borderRadius: BorderRadius.circular(
                                     AppConstants.borderRadiusMedium.r),
                               ),
                               child: Icon(
                                 categoryIcon,
                                 color: categoryColor,
-                                size: 20,
+                                size: AppConstants.iconSizeMedium.sp,
                               ),
                             ),
                             SizedBox(width: AppConstants.spacingMedium.w),
@@ -848,7 +833,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                   'Allocation:',
                                   style: TextStyle(
                                     fontSize: AppConstants.textSizeSmall.sp,
-                                    color: Colors.grey[600],
+                                    color: appColors.textSecondary,
                                   ),
                                 ),
                                 ValueListenableBuilder<double?>(
@@ -863,7 +848,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                           fontSize:
                                               AppConstants.textSizeSmall.sp,
                                           fontStyle: FontStyle.italic,
-                                          color: Colors.grey,
+                                          color: appColors.textMuted,
                                         ),
                                       );
                                     }
@@ -901,10 +886,11 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                         overlayRadius: 14.r,
                                       ),
                                       activeTrackColor: categoryColor,
-                                      inactiveTrackColor: Colors.grey.shade200,
+                                      inactiveTrackColor:
+                                          appColors.progressTrack,
                                       thumbColor: categoryColor,
                                       overlayColor: categoryColor
-                                          .withAlpha((255 * 0.3).toInt()),
+                                          .withAlpha((255 * AppConstants.opacityHigh).toInt()),
                                     ),
                                     child: Slider(
                                       value: _categoryPercentages[catId] ?? 0.0,
@@ -913,14 +899,12 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                       divisions: 100,
                                       onChanged: isEnabled
                                           ? (newValue) {
-                                              // Calculate total percentage excluding this category
                                               final otherCategoriesTotal =
                                                   _getTotalAllocatedPercentage() -
                                                       (_categoryPercentages[
                                                               catId] ??
                                                           0.0);
 
-                                              // Limit slider to remaining percentage
                                               final maxAllowed =
                                                   (100.0 - otherCategoriesTotal)
                                                       .clamp(0.0, 100.0);
@@ -932,11 +916,8 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                                     clampedValue;
                                               });
 
-                                              // Update amount in text field based on percentage
                                               _updateAmountFromPercentage(
                                                   catId, clampedValue);
-
-                                              // Calculate total allocated
                                               _calculateTotalAllocated();
                                             }
                                           : null,
@@ -949,7 +930,6 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                         ),
                       ),
 
-                      // 类别预算剩余信息
                       if (hasExistingBudget) ...[
                         Padding(
                           padding: EdgeInsets.only(
@@ -965,7 +945,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                     'Remaining:',
                                     style: TextStyle(
                                       fontSize: AppConstants.textSizeSmall.sp,
-                                      color: Colors.grey[600],
+                                      color: appColors.textSecondary,
                                     ),
                                   ),
                                   Text(
@@ -979,27 +959,10 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                 ],
                               ),
                               SizedBox(height: AppConstants.spacingXXSmall.h),
-                              Stack(
-                                children: [
-                                  Container(
-                                    height: 4.h,
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey.shade200,
-                                      borderRadius: BorderRadius.circular(2.r),
-                                    ),
-                                  ),
-                                  FractionallySizedBox(
-                                    widthFactor: budgetPercentage,
-                                    child: Container(
-                                      height: 4.h,
-                                      decoration: BoxDecoration(
-                                        color: statusColor,
-                                        borderRadius:
-                                            BorderRadius.circular(2.r),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                              AppProgressBar(
+                                value: budgetPercentage,
+                                color: statusColor,
+                                height: 4.0,
                               ),
                             ],
                           ),
@@ -1014,13 +977,13 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
         ),
       ),
       bottomNavigationBar: Container(
-        padding: EdgeInsets.all(AppConstants.spacingLarge.w),
+        padding: AppConstants.screenPadding,
         margin: EdgeInsets.only(bottom: AppConstants.spacingLarge.h),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: theme.cardColor,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withAlpha((255 * 0.05).toInt()),
+              color: appColors.shadow.withAlpha((255 * 0.05).toInt()),
               blurRadius: 10.r,
               offset: Offset(0, -5.h),
             ),
@@ -1038,29 +1001,14 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
 
   /// Show confirmation dialog before deleting budget
   Future<void> _showDeleteConfirmation(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Budget'),
-        content: const Text(
-            'Are you sure you want to delete this budget? This action cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await DialogUtils.showDeleteConfirmation(
+      context,
+      title: 'Delete Budget',
+      content:
+          'Are you sure you want to delete this budget? This action cannot be undone.',
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       await _deleteBudget();
     }
   }
@@ -1078,12 +1026,11 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
       await budgetVM.deleteBudget(_currentMonthId);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Budget deleted successfully'),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 2),
-          ),
+        SnackbarUtils.showSuccess(
+          context,
+          'Budget deleted successfully',
+          duration: const Duration(seconds: 2),
+          floating: false,
         );
 
         // Return to previous screen
@@ -1091,12 +1038,11 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error: ${e.toString()}',
+          duration: const Duration(seconds: 3),
+          floating: false,
         );
       }
     } finally {

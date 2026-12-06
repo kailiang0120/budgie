@@ -11,6 +11,7 @@ import '../../presentation/screens/add_expense_screen.dart';
 import '../../domain/entities/expense.dart';
 import '../../presentation/screens/edit_expense_screen.dart';
 import '../../presentation/screens/financial_profile_screen.dart';
+import '../../presentation/utils/snackbar_utils.dart';
 import '../../domain/repositories/user_behavior_repository.dart';
 import '../../di/injection_container.dart' as di;
 
@@ -142,7 +143,7 @@ class NavigationHelper {
       }
 
       if (!context.mounted) return null;
-      return _navigate<T>(
+      return await _navigate<T>(
         context,
         FinancialProfileScreen(
           existingProfile: existingProfile,
@@ -157,16 +158,15 @@ class NavigationHelper {
 
       // Show error and navigate without existing profile
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading profile: $e'),
-            backgroundColor: Colors.red,
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error loading profile: $e',
+          floating: false,
         );
       }
 
       if (!context.mounted) return null;
-      return _navigate<T>(
+      return await _navigate<T>(
         context,
         FinancialProfileScreen(
           existingProfile: null,

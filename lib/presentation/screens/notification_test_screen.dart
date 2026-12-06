@@ -12,6 +12,9 @@ import '../../data/models/expense_detection_models.dart';
 import '../../di/injection_container.dart' as di;
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
+import '../utils/snackbar_utils.dart';
+import '../widgets/custom_card.dart';
+import '../widgets/submit_button.dart';
 
 /// Test screen for notification processing and expense detection
 class NotificationTestScreen extends StatefulWidget {
@@ -74,6 +77,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
 
   @override
   void dispose() {
+    _listenerService.setNotificationCallback((_, __, ___, ____, _____) {});
     _logScrollController.dispose();
     super.dispose();
   }
@@ -131,7 +135,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
     }
   }
 
-  /// Log the TFLite extraction result with detailed information
+  /// Log the extraction result (notification is already sent by ExpenseExtractionDomainService).
   Future<void> _logAndRecordExtraction({
     required ExpenseExtractionResult result,
     required String title,
@@ -142,33 +146,8 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
     _addLog('✅ Expense extracted (details redacted for privacy)');
     _addLog('📊 Extraction completed successfully');
 
+    if (!mounted) return;
     setState(() => _status = 'Expense extracted successfully!');
-
-    // Generate detection ID and send actionable notification
-    final detectionId = DateTime.now().millisecondsSinceEpoch.toString();
-    _addLog('📊 Generated detection ID');
-    await _sendActionableNotification(result, detectionId);
-  }
-
-  /// Send actionable notification with extracted expense details
-  Future<void> _sendActionableNotification(
-      ExpenseExtractionResult result, String detectionId) async {
-    try {
-      final success =
-          await _notificationService.sendExpenseDetectedNotification(
-        detectionId: detectionId,
-        extractionResult: result,
-        timestamp: DateTime.now(),
-      );
-
-      if (success) {
-        _addLog('📱 Actionable notification sent successfully');
-      } else {
-        _addLog('❌ Failed to send actionable notification');
-      }
-    } catch (_) {
-      _addLog('❌ Error sending actionable notification');
-    }
   }
 
   Future<void> _checkServiceHealth() async {
@@ -500,7 +479,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
                 children: [
                   CircularProgressIndicator(
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      Theme.of(context).primaryColor,
+                      Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   SizedBox(height: AppConstants.spacingLarge.h),
@@ -508,7 +487,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
                     'Loading...',
                     style: TextStyle(
                       fontSize: AppConstants.textSizeMedium.sp,
-                      color: AppTheme.greyTextLight,
+                      color: context.appColors.textSecondary,
                     ),
                   ),
                 ],
@@ -534,171 +513,142 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
   }
 
   Widget _buildInfoCard() {
-    return Card(
-      elevation: AppConstants.elevationStandard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-      ),
-      child: Padding(
-        padding: AppConstants.containerPaddingLarge,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  color: Theme.of(context).primaryColor,
-                  size: AppConstants.iconSizeMedium.sp,
-                ),
-                SizedBox(width: AppConstants.spacingMedium.w),
-                Text(
-                  'Expense Detection Test Overview',
+    final appColors = context.appColors;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return CustomCard.withTitle(
+      title: 'Expense Detection Test Overview',
+      icon: Icons.info_outline,
+      iconColor: colorScheme.primary,
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Test the notification-based expense detection system:',
+            style: TextStyle(
+              fontSize: AppConstants.textSizeMedium.sp,
+              fontWeight: FontWeight.w500,
+              color: colorScheme.onSurface,
+            ),
+          ),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          ...[
+            '• Test classification and extraction pipeline',
+            '• Monitor notification listening service',
+            '• View detailed processing logs',
+            '• Extract: Amount, Merchant, Currency, Payment Method',
+          ].map((item) => Padding(
+                padding: EdgeInsets.only(bottom: AppConstants.spacingXSmall.h),
+                child: Text(
+                  item,
                   style: TextStyle(
-                    fontSize: AppConstants.textSizeLarge.sp,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.titleMedium?.color,
+                    fontSize: AppConstants.textSizeSmall.sp,
+                    color: appColors.textSecondary,
                   ),
                 ),
-              ],
-            ),
-            SizedBox(height: AppConstants.spacingMedium.h),
-            Text(
-              'Test the notification-based expense detection system:',
-              style: TextStyle(
-                fontSize: AppConstants.textSizeMedium.sp,
-                fontWeight: FontWeight.w500,
-                color: Theme.of(context).textTheme.bodyMedium?.color,
-              ),
-            ),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            ...[
-              '• Test classification and extraction pipeline',
-              '• Monitor notification listening service',
-              '• View detailed processing logs',
-              '• Extract: Amount, Merchant, Currency, Payment Method',
-            ].map((item) => Padding(
-                  padding:
-                      EdgeInsets.only(bottom: AppConstants.spacingXSmall.h),
-                  child: Text(
-                    item,
-                    style: TextStyle(
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: AppTheme.greyTextLight,
-                    ),
-                  ),
-                )),
-          ],
-        ),
+              )),
+        ],
       ),
     );
   }
 
   Widget _buildDetailedStatusCard() {
-    return Card(
-      elevation: AppConstants.elevationStandard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-      ),
-      child: Padding(
-        padding: AppConstants.containerPaddingLarge,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
+    final appColors = context.appColors;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return CustomCard(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
                   'Detailed System Status',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeLarge.sp,
                     fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.titleMedium?.color,
+                    color: colorScheme.onSurface,
                   ),
                 ),
-                ElevatedButton.icon(
-                  onPressed: _checkServiceHealth,
-                  icon:
-                      Icon(Icons.refresh, size: AppConstants.iconSizeSmall.sp),
-                  label: Text(
-                    'Refresh',
-                    style: TextStyle(fontSize: AppConstants.textSizeSmall.sp),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppConstants.spacingMedium.w,
-                      vertical: AppConstants.spacingSmall.h,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: AppConstants.spacingMedium.h),
-            _buildStatusRow('Current Status', _status),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            _buildStatusRow(
-              'Notification Setting',
-              _notificationSettingEnabled ? 'Enabled' : 'Disabled',
-              _notificationSettingEnabled ? Colors.green : Colors.red,
-            ),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            _buildStatusRow(
-              'Detection Models',
-              _isServiceHealthy ? 'Ready' : 'Unavailable',
-              _isServiceHealthy ? Colors.green : Colors.red,
-            ),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            _buildStatusRow(
-              'Service Initialized',
-              _isInitialized ? 'Yes' : 'No',
-              _isInitialized ? Colors.green : Colors.orange,
-            ),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            _buildStatusRow(
-              'Basic Permission',
-              _hasBasicPermission ? 'Granted' : 'Denied',
-              _hasBasicPermission ? Colors.green : Colors.red,
-            ),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            _buildStatusRow(
-              'Listener Permission',
-              _hasListenerPermission ? 'Granted' : 'Denied',
-              _hasListenerPermission ? Colors.green : Colors.red,
-            ),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            _buildStatusRow(
-              'Service Enabled',
-              _isServiceEnabled ? 'Yes' : 'No',
-              _isServiceEnabled ? Colors.green : Colors.red,
-            ),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            _buildStatusRow(
-              'Listener State',
-              _listenerState,
-              _getListenerStateColor(),
-            ),
-          ],
-        ),
+              ),
+              SubmitButton(
+                text: AppConstants.refreshButtonText,
+                icon: Icons.refresh,
+                isLoading: false,
+                height: AppConstants.componentHeightSmall,
+                borderRadius: AppConstants.borderRadiusMedium,
+                onPressed: _checkServiceHealth,
+              ),
+            ],
+          ),
+          SizedBox(height: AppConstants.spacingMedium.h),
+          _buildStatusRow('Current Status', _status),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          _buildStatusRow(
+            'Notification Setting',
+            _notificationSettingEnabled ? 'Enabled' : 'Disabled',
+            _notificationSettingEnabled ? appColors.success : colorScheme.error,
+          ),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          _buildStatusRow(
+            'Detection Models',
+            _isServiceHealthy ? 'Ready' : 'Unavailable',
+            _isServiceHealthy ? appColors.success : colorScheme.error,
+          ),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          _buildStatusRow(
+            'Service Initialized',
+            _isInitialized ? 'Yes' : 'No',
+            _isInitialized ? appColors.success : appColors.warning,
+          ),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          _buildStatusRow(
+            'Basic Permission',
+            _hasBasicPermission ? 'Granted' : 'Denied',
+            _hasBasicPermission ? appColors.success : colorScheme.error,
+          ),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          _buildStatusRow(
+            'Listener Permission',
+            _hasListenerPermission ? 'Granted' : 'Denied',
+            _hasListenerPermission ? appColors.success : colorScheme.error,
+          ),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          _buildStatusRow(
+            'Service Enabled',
+            _isServiceEnabled ? 'Yes' : 'No',
+            _isServiceEnabled ? appColors.success : colorScheme.error,
+          ),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          _buildStatusRow(
+            'Listener State',
+            _listenerState,
+            _getListenerStateColor(context),
+          ),
+        ],
       ),
     );
   }
 
-  Color _getListenerStateColor() {
+  Color _getListenerStateColor(BuildContext context) {
+    final appColors = context.appColors;
+    final colorScheme = Theme.of(context).colorScheme;
     switch (_listenerState) {
       case 'Active & Listening':
-        return Colors.green;
+        return appColors.success;
       case 'Not Listening':
-        return Colors.orange;
+        return appColors.warning;
       case 'Service Not Enabled':
-        return Colors.red;
       case 'No Listener Permission':
-        return Colors.red;
       case 'No Basic Permission':
-        return Colors.red;
+        return colorScheme.error;
       case 'Not Initialized':
-        return Colors.grey;
       default:
-        return Colors.grey;
+        return appColors.textMuted;
     }
   }
 
@@ -733,182 +683,144 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
   }
 
   Widget _buildServiceControlCard() {
-    return Card(
-      elevation: AppConstants.elevationStandard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-      ),
-      child: Padding(
-        padding: AppConstants.containerPaddingLarge,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Service Controls',
-              style: TextStyle(
-                fontSize: AppConstants.textSizeLarge.sp,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).textTheme.titleMedium?.color,
-              ),
+    final appColors = context.appColors;
+
+    return CustomCard.withTitle(
+      title: 'Service Controls',
+      margin: EdgeInsets.zero,
+      child: Row(
+        children: [
+          Expanded(
+            child: SubmitButton(
+              text: 'Request Permissions',
+              icon: Icons.security,
+              isLoading: false,
+              color: appColors.info,
+              foregroundColor: appColors.onInfo,
+              borderRadius: AppConstants.borderRadiusMedium,
+              height: AppConstants.componentHeightStandard,
+              onPressed: _requestPermissions,
             ),
-            SizedBox(height: AppConstants.spacingLarge.h),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _requestPermissions,
-                    icon: Icon(Icons.security,
-                        size: AppConstants.iconSizeSmall.sp),
-                    label: Text(
-                      'Request Permissions',
-                      style: TextStyle(fontSize: AppConstants.textSizeSmall.sp),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      minimumSize: Size(double.infinity,
-                          AppConstants.componentHeightStandard.h),
-                    ),
-                  ),
-                ),
-                SizedBox(width: AppConstants.spacingMedium.w),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed:
-                        _notificationSettingEnabled ? _startStopListener : null,
-                    icon: Icon(
-                      _isListening ? Icons.stop : Icons.play_arrow,
-                      size: AppConstants.iconSizeSmall.sp,
-                    ),
-                    label: Text(
-                      _notificationSettingEnabled
-                          ? (_isListening ? 'Stop Listener' : 'Start Listener')
-                          : 'Setting Disabled',
-                      style: TextStyle(fontSize: AppConstants.textSizeSmall.sp),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _notificationSettingEnabled
-                          ? (_isListening ? Colors.orange : Colors.green)
-                          : Colors.grey,
-                      minimumSize: Size(double.infinity,
-                          AppConstants.componentHeightStandard.h),
-                    ),
-                  ),
-                ),
-              ],
+          ),
+          SizedBox(width: AppConstants.spacingMedium.w),
+          Expanded(
+            child: SubmitButton(
+              text: _notificationSettingEnabled
+                  ? (_isListening ? 'Stop Listener' : 'Start Listener')
+                  : 'Setting Disabled',
+              icon: _isListening ? Icons.stop : Icons.play_arrow,
+              isLoading: false,
+              enabled: _notificationSettingEnabled,
+              color: _notificationSettingEnabled
+                  ? (_isListening ? appColors.warning : appColors.success)
+                  : appColors.textMuted,
+              foregroundColor: _notificationSettingEnabled
+                  ? (_isListening ? appColors.onWarning : appColors.onSuccess)
+                  : Theme.of(context).colorScheme.onPrimary,
+              borderRadius: AppConstants.borderRadiusMedium,
+              height: AppConstants.componentHeightStandard,
+              onPressed: _startStopListener,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildLogCard() {
-    return Card(
-      elevation: AppConstants.elevationStandard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-      ),
-      child: Padding(
-        padding: AppConstants.containerPaddingLarge,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Operation Logs',
-                  style: TextStyle(
-                    fontSize: AppConstants.textSizeLarge.sp,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.titleMedium?.color,
-                  ),
+    final appColors = context.appColors;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return CustomCard(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Operation Logs',
+                style: TextStyle(
+                  fontSize: AppConstants.textSizeLarge.sp,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
                 ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon:
-                          Icon(Icons.copy, size: AppConstants.iconSizeSmall.sp),
-                      onPressed: () {
-                        final text = _logs.join('\n');
-                        Clipboard.setData(ClipboardData(text: text));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Logs copied to clipboard',
-                              style: TextStyle(
-                                  fontSize: AppConstants.textSizeSmall.sp),
+              ),
+              Row(
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.copy, size: AppConstants.iconSizeSmall.sp),
+                    onPressed: () {
+                      final text = _logs.join('\n');
+                      Clipboard.setData(ClipboardData(text: text));
+                      SnackbarUtils.showInfo(
+                        context,
+                        'Logs copied to clipboard',
+                        duration: AppConstants.animationDurationMedium,
+                        floating: false,
+                      );
+                    },
+                    tooltip: 'Copy logs',
+                    constraints: const BoxConstraints(),
+                  ),
+                  SizedBox(width: AppConstants.spacingSmall.w),
+                  IconButton(
+                    icon:
+                        Icon(Icons.clear, size: AppConstants.iconSizeSmall.sp),
+                    onPressed: _clearLogs,
+                    tooltip: 'Clear logs',
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          SizedBox(height: AppConstants.spacingMedium.h),
+          Container(
+            height: 200.h,
+            decoration: BoxDecoration(
+              color: appColors.logSurface,
+              borderRadius:
+                  BorderRadius.circular(AppConstants.borderRadiusMedium.r),
+              border: Border.all(
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
+                width: 1,
+              ),
+            ),
+            child: Padding(
+              padding: AppConstants.containerPaddingMedium,
+              child: _logs.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No logs yet. Start testing to see operations.',
+                        style: TextStyle(
+                          color: appColors.textSecondary,
+                          fontSize: AppConstants.textSizeSmall.sp,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: _logScrollController,
+                      itemCount: _logs.length,
+                      itemBuilder: (context, index) {
+                        return Padding(
+                          padding: EdgeInsets.only(
+                              bottom: AppConstants.spacingXSmall.h),
+                          child: Text(
+                            _logs[index],
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: AppConstants.textSizeXSmall.sp,
+                              color: appColors.logText,
                             ),
-                            duration: AppConstants.animationDurationMedium,
                           ),
                         );
                       },
-                      tooltip: 'Copy logs',
-                      constraints: const BoxConstraints(),
                     ),
-                    SizedBox(width: AppConstants.spacingSmall.w),
-                    IconButton(
-                      icon: Icon(Icons.clear,
-                          size: AppConstants.iconSizeSmall.sp),
-                      onPressed: _clearLogs,
-                      tooltip: 'Clear logs',
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ],
             ),
-            SizedBox(height: AppConstants.spacingMedium.h),
-            Container(
-              height: 200.h,
-              decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppTheme.cardBackgroundDark
-                    : Colors.grey[50],
-                borderRadius:
-                    BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-                border: Border.all(
-                  color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
-                  width: 1,
-                ),
-              ),
-              child: Padding(
-                padding: AppConstants.containerPaddingMedium,
-                child: _logs.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No logs yet. Start testing to see operations.',
-                          style: TextStyle(
-                            color: AppTheme.greyTextLight,
-                            fontSize: AppConstants.textSizeSmall.sp,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        controller: _logScrollController,
-                        itemCount: _logs.length,
-                        itemBuilder: (context, index) {
-                          return Padding(
-                            padding: EdgeInsets.only(
-                                bottom: AppConstants.spacingXSmall.h),
-                            child: Text(
-                              _logs[index],
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: AppConstants.textSizeXSmall.sp,
-                                color: Theme.of(context).brightness ==
-                                        Brightness.dark
-                                    ? Colors.green[300]
-                                    : Colors.green[700],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -221,6 +221,8 @@ LazyDatabase _openConnection() {
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
+  AppDatabase.forTesting(super.e);
+
   // Add getters for all DAOs
   @override
   AnalysisResultDao get analysisResultDao => AnalysisResultDao(this);

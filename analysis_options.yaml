@@ -10,6 +10,11 @@
 analyzer:
   errors:
     avoid_types_as_parameter_names: ignore
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

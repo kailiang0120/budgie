@@ -10,6 +10,7 @@ import '../widgets/date_picker_button.dart';
 import '../widgets/animated_float_button.dart';
 import '../widgets/category_distribution_card.dart';
 import '../widgets/spending_trends_card.dart';
+import '../widgets/state_placeholder.dart';
 import '../widgets/submit_button.dart';
 import '../widgets/ai_analysis_dialog.dart';
 import '../utils/app_constants.dart';
@@ -356,42 +357,14 @@ class _AnalyticScreenState extends State<AnalyticScreen>
     final bool isAuthError =
         _errorMessage?.contains('not authenticated') ?? false;
 
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            isAuthError ? Icons.analytics_rounded : Icons.error_outline,
-            color: Colors.red[300],
-            size: 48.sp,
-          ),
-          SizedBox(height: 16.h),
-          Text(
-            isAuthError
-                ? 'Login to analyze your spending habits'
-                : _errorMessage ?? 'Error occurred',
-            style: TextStyle(color: Colors.red[300]),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 24.h),
-          if (isAuthError)
-            ElevatedButton(
-              onPressed: _navigateToLogin,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF57C00),
-              ),
-              child: const Text('Login'),
-            ),
-          if (!isAuthError)
-            ElevatedButton(
-              onPressed: _loadData,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF57C00),
-              ),
-              child: const Text('Retry again'),
-            ),
-        ],
-      ),
+    return ErrorStateWidget(
+      icon: isAuthError ? Icons.analytics_rounded : Icons.error_outline,
+      title: isAuthError ? 'Sign in required' : 'Unable to load analytics',
+      message: isAuthError
+          ? 'Login to analyze your spending habits'
+          : _errorMessage ?? 'Error occurred',
+      actionLabel: isAuthError ? 'Login' : 'Retry again',
+      onAction: isAuthError ? _navigateToLogin : _loadData,
     );
   }
 
@@ -426,7 +399,7 @@ class _AnalyticScreenState extends State<AnalyticScreen>
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
-          'Analytic',
+          AppConstants.analyticsTitle,
           style:
               TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
         ),
@@ -527,7 +500,7 @@ class _AnalyticScreenState extends State<AnalyticScreen>
 
                       SliverPadding(
                         padding: EdgeInsets.only(
-                            bottom: AppConstants.bottomPaddingWithNavBar),
+                            bottom: AppConstants.bottomPaddingWithNavBar.h),
                         sliver:
                             const SliverToBoxAdapter(child: SizedBox.shrink()),
                       ),

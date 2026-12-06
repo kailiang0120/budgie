@@ -3,26 +3,20 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 
 import '../../domain/entities/budget.dart';
-import '../utils/currency_formatter.dart';
+import '../shared/models/date_filter_mode.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
-import '../shared/models/date_filter_mode.dart';
+import '../utils/currency_formatter.dart';
+import 'app_progress_bar.dart';
+import 'custom_card.dart';
+import 'status_badge.dart';
 
-/// Compact budget card widget designed for home screen
+/// Compact budget card widget designed for home screen.
 class HomeBudgetCard extends StatelessWidget {
-  /// Budget data to display
   final Budget? budget;
-
-  /// Current selected date for context
   final DateTime selectedDate;
-
-  /// Current filter mode
   final DateFilterMode filterMode;
-
-  /// Callback when budget card is tapped
   final VoidCallback onTap;
-
-  /// Whether the budget is loading
   final bool isLoading;
 
   const HomeBudgetCard({
@@ -36,54 +30,30 @@ class HomeBudgetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cardMargin = EdgeInsets.symmetric(
+      horizontal: AppConstants.spacingLarge.w,
+      vertical: AppConstants.spacingMedium.h,
+    );
+
     if (isLoading) {
-      return _buildLoadingCard(context);
+      return _buildLoadingCard(context, cardMargin);
     }
 
-    return GestureDetector(
+    return CustomCard(
+      margin: cardMargin,
       onTap: onTap,
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: AppConstants.spacingLarge.w,
-          vertical: AppConstants.spacingMedium.h,
-        ),
-        padding: AppConstants.containerPaddingLarge,
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha((255 * 0.08).toInt()),
-              blurRadius: 8.r,
-              offset: Offset(0, 2.h),
-            ),
-          ],
-        ),
-        child: budget == null
-            ? _buildNoBudgetState(context)
-            : _buildBudgetContent(context),
-      ),
+      showSplash: false,
+      child: budget == null
+          ? _buildNoBudgetState(context)
+          : _buildBudgetContent(context),
     );
   }
 
-  Widget _buildLoadingCard(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingLarge.w,
-        vertical: AppConstants.spacingMedium.h,
-      ),
-      padding: AppConstants.containerPaddingLarge,
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha((255 * 0.08).toInt()),
-            blurRadius: 8.r,
-            offset: Offset(0, 2.h),
-          ),
-        ],
-      ),
+  Widget _buildLoadingCard(BuildContext context, EdgeInsetsGeometry margin) {
+    final skeletonColor = context.appColors.skeletonBase;
+
+    return CustomCard(
+      margin: margin,
       child: Column(
         children: [
           Row(
@@ -92,7 +62,7 @@ class HomeBudgetCard extends StatelessWidget {
                 width: 48.w,
                 height: 48.h,
                 decoration: BoxDecoration(
-                  color: Colors.grey[300],
+                  color: skeletonColor,
                   borderRadius:
                       BorderRadius.circular(AppConstants.borderRadiusMedium.r),
                 ),
@@ -106,7 +76,7 @@ class HomeBudgetCard extends StatelessWidget {
                       height: 16.h,
                       width: 100.w,
                       decoration: BoxDecoration(
-                        color: Colors.grey[300],
+                        color: skeletonColor,
                         borderRadius: BorderRadius.circular(4.r),
                       ),
                     ),
@@ -115,7 +85,7 @@ class HomeBudgetCard extends StatelessWidget {
                       height: 20.h,
                       width: 150.w,
                       decoration: BoxDecoration(
-                        color: Colors.grey[300],
+                        color: skeletonColor,
                         borderRadius: BorderRadius.circular(4.r),
                       ),
                     ),
@@ -131,22 +101,25 @@ class HomeBudgetCard extends StatelessWidget {
 
   Widget _buildNoBudgetState(BuildContext context) {
     final monthName = DateFormat('MMMM yyyy').format(selectedDate);
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
 
     return Column(
       children: [
         Row(
           children: [
             Container(
-              padding: EdgeInsets.all(AppConstants.spacingMedium.w),
+              padding: AppConstants.containerPaddingMedium,
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withAlpha((255 * 0.1).toInt()),
+                color: colorScheme.primary
+                    .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
                 borderRadius:
                     BorderRadius.circular(AppConstants.borderRadiusMedium.r),
               ),
               child: Icon(
                 Icons.account_balance_wallet_outlined,
                 size: AppConstants.iconSizeLarge.sp,
-                color: AppTheme.primaryColor,
+                color: colorScheme.primary,
               ),
             ),
             SizedBox(width: AppConstants.spacingMedium.w),
@@ -158,7 +131,7 @@ class HomeBudgetCard extends StatelessWidget {
                     'Budget - $monthName',
                     style: TextStyle(
                       fontSize: AppConstants.textSizeSmall.sp,
-                      color: Colors.grey[600],
+                      color: appColors.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -168,30 +141,16 @@ class HomeBudgetCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: AppConstants.textSizeLarge.sp,
                       fontWeight: FontWeight.w600,
-                      color: Colors.grey[700],
+                      color: colorScheme.onSurface,
                     ),
                   ),
                 ],
               ),
             ),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingMedium.w,
-                vertical: AppConstants.spacingSmall.h,
-              ),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryColor,
-                borderRadius:
-                    BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-              ),
-              child: Text(
-                'Set Budget',
-                style: TextStyle(
-                  fontSize: AppConstants.textSizeSmall.sp,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
+            StatusBadge(
+              label: AppConstants.setBudgetTitle,
+              color: colorScheme.onPrimary,
+              backgroundColor: colorScheme.primary,
             ),
           ],
         ),
@@ -200,7 +159,7 @@ class HomeBudgetCard extends StatelessWidget {
           'Tap to set your budget for $monthName',
           style: TextStyle(
             fontSize: AppConstants.textSizeSmall.sp,
-            color: Colors.grey[500],
+            color: appColors.textMuted,
             fontStyle: FontStyle.italic,
           ),
         ),
@@ -209,17 +168,19 @@ class HomeBudgetCard extends StatelessWidget {
   }
 
   Widget _buildBudgetContent(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
     final monthName = DateFormat('MMMM yyyy').format(selectedDate);
     final remaining = budget!.left;
-    final percentage = budget!.total > 0 ? (remaining / budget!.total) : 0;
+    final percentage = budget!.total > 0 ? (remaining / budget!.total) : 0.0;
     final isLow = percentage < 0.3 && percentage > 0;
     final isNegative = remaining <= 0;
 
     final statusColor = isNegative
-        ? AppTheme.errorColor
+        ? colorScheme.error
         : isLow
-            ? AppTheme.warningColor
-            : AppTheme.successColor;
+            ? appColors.warning
+            : appColors.success;
 
     final statusText = isNegative
         ? 'Overspent'
@@ -229,20 +190,20 @@ class HomeBudgetCard extends StatelessWidget {
 
     return Column(
       children: [
-        // Header Row
         Row(
           children: [
             Container(
-              padding: EdgeInsets.all(AppConstants.spacingMedium.w),
+              padding: AppConstants.containerPaddingMedium,
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withAlpha((255 * 0.1).toInt()),
+                color: colorScheme.primary
+                    .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
                 borderRadius:
                     BorderRadius.circular(AppConstants.borderRadiusMedium.r),
               ),
               child: Icon(
                 Icons.account_balance_wallet,
                 size: AppConstants.iconSizeLarge.sp,
-                color: AppTheme.primaryColor,
+                color: colorScheme.primary,
               ),
             ),
             SizedBox(width: AppConstants.spacingMedium.w),
@@ -254,7 +215,7 @@ class HomeBudgetCard extends StatelessWidget {
                     'Budget - $monthName',
                     style: TextStyle(
                       fontSize: AppConstants.textSizeSmall.sp,
-                      color: Colors.grey[600],
+                      color: appColors.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -270,31 +231,13 @@ class HomeBudgetCard extends StatelessWidget {
                 ],
               ),
             ),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingMedium.w,
-                vertical: AppConstants.spacingSmall.h,
-              ),
-              decoration: BoxDecoration(
-                color: statusColor.withAlpha((255 * 0.1).toInt()),
-                borderRadius:
-                    BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-              ),
-              child: Text(
-                statusText,
-                style: TextStyle(
-                  fontSize: AppConstants.textSizeSmall.sp,
-                  fontWeight: FontWeight.w600,
-                  color: statusColor,
-                ),
-              ),
+            StatusBadge(
+              label: statusText,
+              color: statusColor,
             ),
           ],
         ),
-
         SizedBox(height: AppConstants.spacingLarge.h),
-
-        // Budget Progress
         Row(
           children: [
             Expanded(
@@ -308,14 +251,14 @@ class HomeBudgetCard extends StatelessWidget {
                         'Remaining',
                         style: TextStyle(
                           fontSize: AppConstants.textSizeSmall.sp,
-                          color: Colors.grey[600],
+                          color: appColors.textSecondary,
                         ),
                       ),
                       Text(
                         'Used ${((1 - percentage) * 100).clamp(0, 100).toStringAsFixed(1)}%',
                         style: TextStyle(
                           fontSize: AppConstants.textSizeSmall.sp,
-                          color: Colors.grey[600],
+                          color: appColors.textSecondary,
                         ),
                       ),
                     ],
@@ -330,15 +273,10 @@ class HomeBudgetCard extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: AppConstants.spacingMedium.h),
-                  ClipRRect(
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.borderRadiusSmall.r),
-                    child: LinearProgressIndicator(
-                      value: percentage.clamp(0, 1).toDouble(),
-                      minHeight: 6.h,
-                      backgroundColor: Colors.grey[200],
-                      valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                    ),
+                  AppProgressBar(
+                    value: percentage.clamp(0, 1).toDouble(),
+                    color: statusColor,
+                    height: 6.0,
                   ),
                 ],
               ),

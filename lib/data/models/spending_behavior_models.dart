@@ -172,7 +172,7 @@ class AnalysisExpenseData {
       'remark': remark,
       'description': description,
       'currency': currency,
-      'recurringDetails': recurringDetails?.toJson(),
+      'recurringDetails': recurringDetails?.toApiJson(),
     };
   }
 }

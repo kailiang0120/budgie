@@ -47,7 +47,8 @@ class ExpenseExtractionServiceImpl implements ExpenseExtractionService {
     ).hasMatch(text);
     final hasPaymentContext = RegExp(
       r'bank|wallet|payment|card|transaction|receipt|merchant|purchase|paid|charged|debit',
-    ).hasMatch('${source ?? ''} ${packageName ?? ''} $text');
+    ).hasMatch(
+        '${(source ?? '').toLowerCase()} ${(packageName ?? '').toLowerCase()} $text');
     return hasAmount && hasPaymentContext;
   }
 
@@ -71,8 +72,10 @@ class ExpenseExtractionServiceImpl implements ExpenseExtractionService {
         title: title,
         content: content,
         timestamp: timestamp ?? DateTime.now(),
-        source: source,
-        packageName: packageName,
+        source: source.trim().isNotEmpty ? source : 'unknown',
+        packageName: (packageName != null && packageName.trim().isNotEmpty)
+            ? packageName
+            : 'unknown',
       );
       final response = await _apiClient.extractExpenseFromNotification(
         request: request,

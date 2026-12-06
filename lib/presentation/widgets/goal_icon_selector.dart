@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../domain/entities/financial_goal.dart';
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
 
 /// A widget for selecting icons and colors for financial goals
 class GoalIconSelector extends StatefulWidget {
@@ -90,7 +91,7 @@ class _GoalIconSelectorState extends State<GoalIconSelector>
         TabBar(
           controller: _tabController,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Colors.grey,
+          unselectedLabelColor: context.appColors.textMuted,
           indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(text: 'Icons'),
@@ -139,7 +140,9 @@ class _GoalIconSelectorState extends State<GoalIconSelector>
                   ? _selectedColor.withAlpha((255 * 0.2).toInt())
                   : Colors.transparent,
               border: Border.all(
-                color: isSelected ? _selectedColor : Colors.grey.shade300,
+                color: isSelected
+                    ? _selectedColor
+                    : context.appColors.borderSubtle,
                 width: isSelected ? 2 : 1,
               ),
               borderRadius:
@@ -178,13 +181,16 @@ class _GoalIconSelectorState extends State<GoalIconSelector>
               color: color,
               shape: BoxShape.circle,
               border: Border.all(
-                color: isSelected ? Colors.white : Colors.transparent,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : Colors.transparent,
                 width: 2,
               ),
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: Colors.black.withAlpha((255 * 0.1).toInt()),
+                        color: context.appColors.shadow
+                            .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
                         blurRadius: 4,
                         spreadRadius: 1,
                       )

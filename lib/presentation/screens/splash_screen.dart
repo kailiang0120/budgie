@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/routes.dart';
-import '../widgets/responsive_logo.dart';
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
+import '../widgets/responsive_logo.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -83,8 +84,10 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final appColors = context.appColors;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF333333),
+      backgroundColor: appColors.splashBackground,
       body: SafeArea(
         child: AnimatedBuilder(
           animation: _animationController,
@@ -110,7 +113,7 @@ class _SplashScreenState extends State<SplashScreen>
                     opacity: _fadeAnimation,
                     child: CircularProgressIndicator(
                       valueColor:
-                          const AlwaysStoppedAnimation<Color>(Colors.white70),
+                          AlwaysStoppedAnimation<Color>(appColors.onSplash),
                       strokeWidth: 1.w,
                     ),
                   ),
@@ -120,7 +123,7 @@ class _SplashScreenState extends State<SplashScreen>
                     child: Text(
                       'Loading...',
                       style: TextStyle(
-                        color: Colors.white70,
+                        color: appColors.onSplash,
                         fontSize: AppConstants.textSizeSmall.sp,
                         fontWeight: FontWeight.w300,
                         letterSpacing: 1.2,

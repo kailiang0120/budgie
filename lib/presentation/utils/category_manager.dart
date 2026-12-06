@@ -51,11 +51,11 @@ class CategoryManager {
   /// Get the color for a specified category or string ID
   static Color getColor(dynamic category) {
     if (category is Category) {
-      return categoryColors[category] ?? const Color(0xFF607D8B);
+      return categoryColors[category] ?? categoryColors[Category.others]!;
     } else if (category is String) {
       return getColorFromId(category);
     }
-    return const Color(0xFF607D8B);
+    return categoryColors[Category.others]!;
   }
 
   /// Get the icon for a specified category or string ID
@@ -98,7 +98,9 @@ class CategoryManager {
   /// Get category color from string ID
   static Color getColorFromId(String id) {
     final category = getCategoryFromId(id);
-    return category != null ? getColor(category) : const Color(0xFF607D8B);
+    return category != null
+        ? getColor(category)
+        : categoryColors[Category.others]!;
   }
 
   /// Get category icon from string ID

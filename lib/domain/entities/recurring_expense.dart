@@ -74,6 +74,16 @@ class RecurringDetails {
     };
   }
 
+  /// Convert to JSON for FastAPI backend requests (expects integer dayOfWeek).
+  Map<String, dynamic> toApiJson() {
+    return {
+      'frequency': frequency.displayName,
+      'dayOfMonth': dayOfMonth,
+      'dayOfWeek': dayOfWeek?.weekday,
+      'endDate': endDate?.toIso8601String(),
+    };
+  }
+
   /// Create from JSON
   factory RecurringDetails.fromJson(Map<String, dynamic> json) {
     return RecurringDetails(

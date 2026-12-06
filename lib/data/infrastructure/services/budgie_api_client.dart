@@ -125,32 +125,44 @@ class BudgieApiClient {
   Map<String, dynamic> _handleResponse(http.Response response) {
     final statusCode = response.statusCode;
 
+    if (statusCode < 200 || statusCode >= 300) {
+      Map<String, dynamic>? errorData;
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          errorData = decoded;
+        }
+      } catch (_) {
+        // Non-JSON error body (e.g. HTML 502/503 gateway page).
+      }
+      throw AIApiException(
+        errorData != null
+            ? _extractErrorMessage(errorData, statusCode)
+            : 'Server error (HTTP $statusCode)',
+        code: 'API_ERROR',
+        statusCode: statusCode,
+        details: {'statusCode': statusCode},
+      );
+    }
+
     try {
       final responseData = json.decode(response.body) as Map<String, dynamic>;
-
-      if (statusCode >= 200 && statusCode < 300) {
-        return responseData;
-      } else {
-        throw AIApiException(
-          _extractErrorMessage(responseData, statusCode),
-          code: 'API_ERROR',
-          statusCode: statusCode,
-          details: {'statusCode': statusCode},
-        );
-      }
-    } catch (e) {
-      if (e is AIApiException) rethrow;
+      return responseData;
+    } catch (_) {
       throw AIApiException('Failed to parse server response',
-          code: 'PARSE_ERROR');
+          code: 'PARSE_ERROR', statusCode: statusCode);
     }
   }
 
   String _extractErrorMessage(Map<String, dynamic> data, int statusCode) {
     if (data.containsKey('detail')) {
-      if (data['detail'] is String) {
-        return data['detail'];
-      } else if (data['detail'] is List) {
-        return (data['detail'] as List).map((e) => e['msg']).join(', ');
+      final detail = data['detail'];
+      if (detail is String) {
+        return detail;
+      } else if (detail is List) {
+        return detail
+            .map((e) => e is Map ? (e['msg'] ?? e.toString()) : e.toString())
+            .join(', ');
       }
     }
     return 'Server error (HTTP $statusCode)';

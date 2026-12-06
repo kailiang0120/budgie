@@ -76,10 +76,10 @@ class CurrencyConversionService {
 
   Future<double?> getExchangeRate(
       String fromCurrency, String toCurrency) async {
-    if (fromCurrency == toCurrency) return 1;
-    final rates = await getExchangeRates();
     final from = fromCurrency.toUpperCase();
     final to = toCurrency.toUpperCase();
+    if (from == to) return 1;
+    final rates = await getExchangeRates();
     if (from == 'MYR') return rates[to];
     if (to == 'MYR') {
       final rate = rates[from];
@@ -135,7 +135,9 @@ class CurrencyConversionService {
       throw const FormatException('No exchange rates returned');
     }
     final date = DateTime.parse(data['effective_date'] as String);
-    final today = DateTime(_now().year, _now().month, _now().day);
+    final malaysiaNow = _now().toUtc().add(const Duration(hours: 8));
+    final today =
+        DateTime(malaysiaNow.year, malaysiaNow.month, malaysiaNow.day);
     if (date.isAfter(today) || today.difference(date).inDays > 7) {
       throw const FormatException(
           'Exchange rates are outside the usable date range');
@@ -178,7 +180,9 @@ class CurrencyConversionService {
       final cache = jsonDecode(value) as Map<String, dynamic>;
       final cachedAt = DateTime.parse(cache['cached_at'] as String);
       final effectiveDate = DateTime.parse(cache['effective_date'] as String);
-      final today = DateTime(_now().year, _now().month, _now().day);
+      final malaysiaNow = _now().toUtc().add(const Duration(hours: 8));
+      final today =
+          DateTime(malaysiaNow.year, malaysiaNow.month, malaysiaNow.day);
       if (effectiveDate.isAfter(today) ||
           today.difference(effectiveDate).inDays > 7) {
         return null;
@@ -229,13 +233,14 @@ class CurrencyConversionService {
 
   Future<DateTime?> getLastUpdateTime() async {
     await _readCachedRates();
-    return _effectiveDate;
+    return _cachedAt ?? _effectiveDate;
   }
 
   List<String> getSupportedCurrencies() => List.of(_supportedCurrencies);
 
   Future<bool> areRatesStale() async {
-    final timestamp = await getLastUpdateTime();
+    await _readCachedRates();
+    final timestamp = _cachedAt ?? _effectiveDate;
     return timestamp == null ||
         _backendStale ||
         _now().difference(timestamp).inHours >= _cacheExpirationHours;

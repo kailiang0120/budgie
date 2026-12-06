@@ -375,11 +375,11 @@ class LocalDataSourceImpl implements LocalDataSource {
       debugPrint(
           'LocalDataSource: Getting previous month budgets with savings');
 
-      // Get budgets that have savings > 0 and are not from current month
+      // Get budgets that have savings > 0 and are strictly before the current month
       final budgetRows = await (_database.select(_database.budgets)
             ..where((tbl) =>
                 tbl.saving.isBiggerThanValue(0) &
-                tbl.monthId.isNotValue(currentMonthId)))
+                tbl.monthId.isSmallerThanValue(currentMonthId)))
           .get();
 
       debugPrint('local_data_source_impl: Diagnostic output redacted');

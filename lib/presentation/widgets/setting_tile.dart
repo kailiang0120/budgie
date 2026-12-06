@@ -70,7 +70,7 @@ class SettingTile extends StatelessWidget {
       ),
       child: InkWell(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusMedium.r),
+        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
         child: Opacity(
           opacity: enabled ? 1.0 : AppConstants.opacityDisabled,
           child: ListTile(
@@ -104,7 +104,7 @@ class SettingTile extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       fontSize: AppConstants.textSizeSmall.sp,
-                      color: Colors.grey[600],
+                      color: context.appColors.textSecondary,
                     ),
                   )
                 : null,
@@ -112,7 +112,7 @@ class SettingTile extends StatelessWidget {
                 Icon(
                   Icons.arrow_forward_ios,
                   size: AppConstants.iconSizeSmall.sp,
-                  color: Colors.grey,
+                  color: context.appColors.textMuted,
                 ),
             enabled: enabled,
           ),
@@ -244,13 +244,13 @@ class DropdownSettingTile<T> extends StatelessWidget {
             itemLabelBuilder(value),
             style: TextStyle(
               fontSize: AppConstants.textSizeSmall.sp,
-              color: Colors.grey[600],
+              color: context.appColors.textSecondary,
             ),
           ),
           SizedBox(width: AppConstants.spacingXSmall.w),
           Icon(
             Icons.arrow_drop_down,
-            color: Colors.grey[600],
+            color: context.appColors.textSecondary,
           ),
         ],
       ),
@@ -277,7 +277,7 @@ class DropdownSettingTile<T> extends StatelessWidget {
               ),
             ),
           ),
-          Divider(height: 1, color: Colors.grey[300]),
+          Divider(height: 1, color: Theme.of(context).dividerColor),
           Flexible(
             child: ListView.builder(
               shrinkWrap: true,

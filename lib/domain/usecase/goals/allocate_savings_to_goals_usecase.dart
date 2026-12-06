@@ -101,12 +101,14 @@ class AllocateSavingsToGoalsUseCase {
                 budget: (others?.budget ?? 0) + spent,
                 left: others?.left ?? 0,
               );
+        final newSavingCents = savedCents - spentCents;
+        final newLeftCents = _toCents(entry.budget.left) - spentCents;
         await _budgetRepository.setBudget(
           entry.monthId,
           entry.budget.copyWith(
             categories: updatedCategories,
-            saving: entry.budget.saving - spent,
-            left: entry.budget.left - spent,
+            saving: newSavingCents <= 0 ? 0.0 : newSavingCents / 100,
+            left: newLeftCents / 100,
           ),
         );
         await _expensesRepository.addExpense(Expense(
@@ -177,16 +179,19 @@ class AllocateSavingsToGoalsUseCase {
 
   Future<Map<String, double>> previewCustomDistribution(double amount) async {
     final available = await getAvailableSavings();
-    if (!amount.isFinite || amount <= 0 || amount > available) {
+    if (!amount.isFinite ||
+        amount <= 0 ||
+        _toCents(amount) > _toCents(available)) {
       throw StateError(
           'Funding amount must be positive and within available savings');
     }
     final goals = await _goalsRepository.getActiveGoals();
     if (goals.isEmpty) return {};
+    final normalizedAmount = _toCents(amount) / 100;
     final distribution = _fundingService.calculateFundingDistribution(
       activeGoals: goals,
-      availableSavings: amount,
+      availableSavings: normalizedAmount,
     );
-    return _roundedDistribution(distribution, amount);
+    return _roundedDistribution(distribution, normalizedAmount);
   }
 }

@@ -10,7 +10,7 @@ class AnimatedFloatButton extends StatefulWidget {
   final VoidCallback onPressed;
 
   /// 按钮颜色
-  final Color backgroundColor;
+  final Color? backgroundColor;
 
   /// 按钮图标
   final Widget child;
@@ -36,11 +36,11 @@ class AnimatedFloatButton extends StatefulWidget {
   const AnimatedFloatButton({
     super.key,
     required this.onPressed,
-    required this.backgroundColor,
+    this.backgroundColor,
     required this.child,
     this.shape = const CircleBorder(),
     this.enableFeedback = true,
-    this.duration = const Duration(milliseconds: 300),
+    this.duration = AppConstants.animationDurationMedium,
     this.curve = Curves.easeInOut,
     this.elevation,
     this.reactToRouteChange = true,
@@ -139,7 +139,8 @@ class _AnimatedFloatButtonState extends State<AnimatedFloatButton>
       },
       child: FloatingActionButton(
         onPressed: widget.onPressed,
-        backgroundColor: widget.backgroundColor,
+        backgroundColor:
+            widget.backgroundColor ?? Theme.of(context).colorScheme.primary,
         shape: widget.shape,
         enableFeedback: widget.enableFeedback,
         elevation: widget.elevation ?? AppConstants.elevationStandard,

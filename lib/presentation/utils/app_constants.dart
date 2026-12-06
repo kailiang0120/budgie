@@ -1,7 +1,6 @@
 import 'currency_formatter.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 
 /// Application constants management class
 class AppConstants {
@@ -118,50 +117,45 @@ class AppConstants {
 
   /// Profile section titles
 
-  /// Text sizes - Using consistent sizes throughout the app
-  static double textSizeXXSmall = 10.sp; // Very tiny text (increased from 8.sp)
-  static double textSizeXSmall =
-      12.sp; // Extra small text (increased from 10.sp)
-  static double textSizeSmall =
-      14.sp; // Small text, subtitles (increased from 12.sp)
-  static double textSizeMedium =
-      16.sp; // Regular body text (increased from 14.sp)
-  static double textSizeLarge =
-      18.sp; // Large text, button text (increased from 16.sp)
-  static double textSizeXLarge =
-      20.sp; // Section headers (increased from 18.sp)
-  static double textSizeXXLarge = 22.sp; // Screen titles (increased from 20.sp)
-  static double textSizeHuge = 26.sp; // Large headers (increased from 24.sp)
-  static double textSizeGiant = 30.sp; // Very large text (increased from 28.sp)
+  /// Text sizes (design logical pixels; apply `.sp` at point of use)
+  static const double textSizeXXSmall = 10.0;
+  static const double textSizeXSmall = 12.0;
+  static const double textSizeSmall = 14.0;
+  static const double textSizeMedium = 16.0;
+  static const double textSizeLarge = 18.0;
+  static const double textSizeXLarge = 20.0;
+  static const double textSizeXXLarge = 22.0;
+  static const double textSizeHuge = 26.0;
+  static const double textSizeGiant = 30.0;
 
-  /// Spacing constants
-  static double spacingXXSmall = 2.sp;
-  static double spacingXSmall = 4.sp;
-  static double spacingSmall = 8.sp;
-  static double spacingMedium = 12.sp;
-  static double spacingLarge = 16.sp;
-  static double spacingXLarge = 20.sp;
-  static double spacingXXLarge = 24.sp;
-  static double spacingHuge = 32.sp;
+  /// Spacing constants (design logical pixels; apply `.w` / `.h` at point of use)
+  static const double spacingXXSmall = 2.0;
+  static const double spacingXSmall = 4.0;
+  static const double spacingSmall = 8.0;
+  static const double spacingMedium = 12.0;
+  static const double spacingLarge = 16.0;
+  static const double spacingXLarge = 20.0;
+  static const double spacingXXLarge = 24.0;
+  static const double spacingHuge = 32.0;
 
-  /// Icon sizes
-  static double iconSizeSmall = 16.sp;
-  static double iconSizeMedium = 20.sp;
-  static double iconSizeLarge = 24.sp;
-  static double iconSizeXLarge = 28.sp;
-  static double iconSizeXXLarge = 32.sp;
+  /// Icon sizes (design logical pixels; apply `.sp` at point of use)
+  static const double iconSizeSmall = 16.0;
+  static const double iconSizeMedium = 20.0;
+  static const double iconSizeLarge = 24.0;
+  static const double iconSizeXLarge = 28.0;
+  static const double iconSizeXXLarge = 32.0;
 
-  /// Border radius
-  static double borderRadiusSmall = 8.sp;
-  static double borderRadiusMedium = 12.sp;
-  static double borderRadiusLarge = 16.sp;
-  static double borderRadiusXLarge = 24.sp;
-  static double borderRadiusCircular = 45.sp;
+  /// Border radius (design logical pixels; apply `.r` at point of use)
+  static const double borderRadiusSmall = 8.0;
+  static const double borderRadiusMedium = 12.0;
+  static const double borderRadiusLarge = 16.0;
+  static const double borderRadiusXLarge = 24.0;
+  static const double borderRadiusCircular = 45.0;
 
   /// Card elevations
-  static double elevationSmall = 1.0;
-  static double elevationStandard = 2.0;
-  static double elevationLarge = 4.0;
+  static const double elevationSmall = 1.0;
+  static const double elevationStandard = 2.0;
+  static const double elevationLarge = 4.0;
 
   /// Animation durations
   static const Duration animationDurationShort = Duration(milliseconds: 150);
@@ -169,61 +163,38 @@ class AppConstants {
   static const Duration animationDurationLong = Duration(milliseconds: 500);
 
   /// Opacity values
-  static const double opacityDisabled = 0.6;
   static const double opacityOverlay = 0.1;
-  static const double opacityLow = 0.3;
-  static const double opacityMedium = 0.2;
-  static const double opacityHigh = 0.3;
-  static const double opacityVeryHigh = 0.4;
+  static const double opacityLow = 0.15;
+  static const double opacityMedium = 0.25;
+  static const double opacityHigh = 0.35;
+  static const double opacityVeryHigh = 0.45;
+  static const double opacityDisabled = 0.6;
   static const double opacityFull = 0.7;
 
-  /// Component sizes
-  static double componentHeightSmall = 36.h;
-  static double componentHeightStandard = 48.h;
-  static double componentHeightLarge = 56.h;
+  /// Component sizes (design logical pixels; apply `.h` at point of use)
+  static const double componentHeightSmall = 36.0;
+  static const double componentHeightStandard = 48.0;
+  static const double componentHeightLarge = 56.0;
 
-  /// Bottom padding for screens with FAB and bottom nav
-  static double bottomPaddingWithNavBar =
-      140.h; // Updated to 150px as requested
+  /// Bottom padding for screens with FAB and bottom nav (apply `.h` at point of use)
+  static const double bottomPaddingWithNavBar = 140.0;
 
-  /// Container padding
-  static EdgeInsets containerPaddingSmall = EdgeInsets.all(spacingSmall.w);
-  static EdgeInsets containerPaddingMedium = EdgeInsets.all(spacingMedium.w);
-  static EdgeInsets containerPaddingLarge = EdgeInsets.all(spacingLarge.w);
+  /// Container padding (scaled once per access)
+  static EdgeInsets get containerPaddingSmall => EdgeInsets.all(spacingSmall.w);
+  static EdgeInsets get containerPaddingMedium =>
+      EdgeInsets.all(spacingMedium.w);
+  static EdgeInsets get containerPaddingLarge => EdgeInsets.all(spacingLarge.w);
 
-  /// Card margins
-  static EdgeInsets cardMarginStandard =
+  /// Card margins (scaled once per access)
+  static EdgeInsets get cardMarginStandard =>
       EdgeInsets.only(bottom: spacingLarge.h);
-  static EdgeInsets cardMarginSmall = EdgeInsets.only(bottom: spacingSmall.h);
+  static EdgeInsets get cardMarginSmall =>
+      EdgeInsets.only(bottom: spacingSmall.h);
 
-  /// Screen paddings
-  static EdgeInsets screenPadding = EdgeInsets.all(spacingLarge.w);
-  static EdgeInsets screenPaddingHorizontal =
+  /// Screen paddings (scaled once per access)
+  static EdgeInsets get screenPadding => EdgeInsets.all(spacingLarge.w);
+  static EdgeInsets get screenPaddingHorizontal =>
       EdgeInsets.symmetric(horizontal: spacingLarge.w);
-  static EdgeInsets screenPaddingVertical =
+  static EdgeInsets get screenPaddingVertical =>
       EdgeInsets.symmetric(vertical: spacingLarge.h);
-
-  /// Debug method to print text sizes and screen info
-  static void debugTextSizes() {
-    if (kDebugMode) {
-      debugPrint('=== AppConstants Debug Info ===');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('');
-      debugPrint('Text Sizes:');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('app_constants: Diagnostic output redacted');
-      debugPrint('==============================');
-    }
-  }
 }

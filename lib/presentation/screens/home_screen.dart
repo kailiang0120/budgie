@@ -16,6 +16,8 @@ import '../widgets/home_budget_card.dart';
 import '../widgets/funding_preview_dialog.dart';
 import '../widgets/goal_snapshot_card.dart';
 import '../utils/app_constants.dart';
+import '../utils/snackbar_utils.dart';
+import '../widgets/state_placeholder.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/dialog_utils.dart';
 // Using theme from MaterialApp
@@ -278,23 +280,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           return;
         }
 
-        final messenger = ScaffoldMessenger.of(context);
         if (success) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: const Text('Savings allocated to your goals.'),
-              backgroundColor: Theme.of(context).colorScheme.primary,
-            ),
+          SnackbarUtils.showInfo(
+            context,
+            'Savings allocated to your goals.',
+            floating: false,
           );
           await goalsVM.init(force: true);
           setState(() {});
         } else {
-          messenger.showSnackBar(
-            SnackBar(
-              content:
-                  Text(goalsVM.errorMessage ?? 'Unable to allocate savings'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
+          SnackbarUtils.showError(
+            context,
+            goalsVM.errorMessage ?? 'Unable to allocate savings',
+            floating: false,
           );
         }
       },
@@ -394,12 +392,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
       // Show error to user if needed
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error refreshing data: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 2),
-          ),
+        SnackbarUtils.showError(
+          context,
+          'Error refreshing data: $e',
+          duration: const Duration(seconds: 2),
+          floating: false,
         );
       }
     }
@@ -477,12 +474,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ? SliverPadding(
                           padding: EdgeInsets.all(AppConstants.spacingHuge.w),
                           sliver: const SliverToBoxAdapter(
-                            child: Center(
-                              child: Text(
-                                'Add your first expense by tapping the + button below',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.grey),
-                              ),
+                            child: EmptyStateWidget(
+                              icon: Icons.receipt_long_outlined,
+                              title: 'No expenses yet',
+                              subtitle:
+                                  'Add your first expense by tapping the + button below',
+                              compact: true,
                             ),
                           ),
                         )
@@ -510,7 +507,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   // Padding at bottom so FAB + NavBar don't cover last card
                   SliverPadding(
                     padding: EdgeInsets.only(
-                        bottom: AppConstants.bottomPaddingWithNavBar),
+                        bottom: AppConstants.bottomPaddingWithNavBar.h),
                     sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
                   ),
                 ],
@@ -553,22 +550,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       bottomNavigationBar: BottomNavBar(
         currentIndex: 0,
         onTap: (idx) {
-          if (idx != 0) {
-            final navigator = Navigator.of(context);
-            if (!navigator.mounted) return;
-
-            switch (idx) {
-              case 1:
-                navigator.pushReplacementNamed(Routes.analytic);
-                break;
-              case 2:
-                navigator.pushReplacementNamed(Routes.settings);
-                break;
-              case 3:
-                navigator.pushReplacementNamed(Routes.goals);
-                break;
-            }
-          }
+          // Navigation is handled in BottomNavBar
         },
       ),
     );

@@ -265,14 +265,16 @@ class AnalysisViewModel extends ChangeNotifier {
         debugPrint('🔍 AnalysisViewModel: Checking API health...');
       }
 
-      await _apiClient.checkServicesHealth();
+      final health = await _apiClient.checkServicesHealth();
       if (kDebugMode) {
         debugPrint('✅ AnalysisViewModel: API health check completed');
-        debugPrint('analysis_viewmodel: Diagnostic output redacted');
       }
 
-      // You can process the health status here if needed
-      // For now, we'll just log it
+      if (health['spending_behavior'] != true ||
+          health['budget_reallocation'] != true) {
+        _errorMessage =
+            'AI analysis services are currently unavailable. Please try again later.';
+      }
     } catch (e) {
       if (kDebugMode) {
         debugPrint('analysis_viewmodel: Diagnostic output redacted');

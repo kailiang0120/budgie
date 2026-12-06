@@ -36,10 +36,10 @@ class ResponsiveLogo extends StatelessWidget {
                   BorderRadius.circular(AppConstants.borderRadiusLarge.r),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black
+                  color: context.appColors.shadow
                       .withAlpha((255 * AppConstants.opacityLow).toInt()),
                   blurRadius: AppConstants.elevationLarge * 2,
-                  offset: Offset(0, AppConstants.elevationSmall),
+                  offset: const Offset(0, AppConstants.elevationSmall),
                 ),
               ],
             )
@@ -50,17 +50,17 @@ class ResponsiveLogo extends StatelessWidget {
           'assets/images/budgie_logo.png',
           fit: BoxFit.contain,
           errorBuilder: (context, error, stackTrace) {
-            // Fallback icon if image fails to load
+            final colorScheme = Theme.of(context).colorScheme;
             return Container(
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor,
+                color: colorScheme.primary,
                 borderRadius:
                     BorderRadius.circular(AppConstants.borderRadiusLarge.r),
               ),
               child: Icon(
                 Icons.account_balance_wallet,
                 size: calculatedSize.width * 0.6,
-                color: Colors.white,
+                color: colorScheme.onPrimary,
               ),
             );
           },
