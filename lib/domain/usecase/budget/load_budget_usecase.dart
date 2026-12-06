@@ -33,8 +33,7 @@ class LoadBudgetUseCase {
             loadedBudget.currency != _settingsService.currency) {
           // Trigger currency conversion use case
           final convertUseCase = di.sl<ConvertBudgetCurrencyUseCase>();
-          Future.microtask(
-              () => convertUseCase.execute(monthId, _settingsService.currency));
+          return await convertUseCase.execute(monthId, _settingsService.currency);
         }
       }
 

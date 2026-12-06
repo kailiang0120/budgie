@@ -58,38 +58,20 @@ class CalculateBudgetRemainingUseCase {
         // No conversion needed
         result.add(expense);
       } else {
-        try {
-          // Convert expense amount to budget currency
-          final convertedAmount =
-              await _currencyConversionService.convertCurrency(
-            expense.amount,
-            expense.currency,
-            budgetCurrency,
-          );
+        // Missing rates are an error. Keeping the original amount here would
+        // produce an incorrect financial total.
+        final convertedAmount =
+            await _currencyConversionService.convertCurrency(
+          expense.amount,
+          expense.currency,
+          budgetCurrency,
+        );
 
-          convertedCount++;
-          if (convertedCount <= 3) {
-            // Only log a few conversions to avoid log spam
-            if (kDebugMode) {
-              print(
-                  'Converted expense: ${expense.amount} ${expense.currency} → $convertedAmount $budgetCurrency (${expense.remark})');
-            }
-          }
-
-          // Create a copy of the expense with the converted amount and budget currency
-          final convertedExpense = expense.copyWith(
-            amount: convertedAmount,
-            currency: budgetCurrency,
-          );
-
-          result.add(convertedExpense);
-        } catch (e) {
-          if (kDebugMode) {
-            print('Error converting expense currency: $e');
-          }
-          // If conversion fails, use original expense
-          result.add(expense);
-        }
+        convertedCount++;
+        result.add(expense.copyWith(
+          amount: convertedAmount,
+          currency: budgetCurrency,
+        ));
       }
     }
 

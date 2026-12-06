@@ -79,7 +79,8 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
   }
 
   Future<void> _setupNotificationListener() async {
-    _listenerService.setNotificationCallback((title, content, packageName) {
+    _listenerService.setNotificationCallback(
+        (title, content, packageName, timestamp, eventId) {
       _addLog(
           '🔔 Notification received: $title - $content (from $packageName)');
 
@@ -161,6 +162,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
           await _notificationService.sendExpenseDetectedNotification(
         detectionId: detectionId,
         extractionResult: result,
+        timestamp: DateTime.now(),
       );
 
       if (success) {

@@ -1,42 +1,30 @@
 import 'package:workmanager/workmanager.dart';
 import 'package:flutter/foundation.dart';
-import 'package:firebase_core/firebase_core.dart';
 
 import '../../../di/injection_container.dart' as di;
 import 'settings_service.dart';
-import 'sync_service.dart';
 import '../../../domain/services/budget_reallocation_service.dart';
 import '../../../domain/repositories/user_behavior_repository.dart';
 import '../../../domain/usecase/expense/process_recurring_expenses_usecase.dart';
 
 const autoReallocationTask = 'autoReallocationTask';
-const dataSyncTask = 'dataSyncTask';
 const recurringExpenseTask = 'recurringExpenseTask';
 
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     try {
-      // Initialize Firebase and DI container
-      await Firebase.initializeApp();
+      // Initialize the app container for local background tasks.
       await di.init();
 
       final settingsService = di.sl<SettingsService>();
+      await settingsService.loadPersistedSettings();
 
       // For auto budget task
       if (task == autoReallocationTask && !settingsService.autoBudget) {
         if (kDebugMode) {
           debugPrint(
               'Background task skipped: User has disabled automatic budget features.');
-        }
-        return Future.value(true);
-      }
-
-      // For data sync task
-      if (task == dataSyncTask && !settingsService.syncEnabled) {
-        if (kDebugMode) {
-          debugPrint(
-              'Background sync task skipped: User has disabled sync feature.');
         }
         return Future.value(true);
       }
@@ -73,14 +61,6 @@ void callbackDispatcher() {
             }
           }
           break;
-        case dataSyncTask:
-          // Execute data sync
-          final syncService = di.sl<SyncService>();
-          await syncService.syncData(fullSync: true);
-          if (kDebugMode) {
-            debugPrint('Background data sync completed.');
-          }
-          break;
         case recurringExpenseTask:
           // Execute recurring expense processing
           await di.sl<ProcessRecurringExpensesUseCase>().execute();
@@ -105,6 +85,8 @@ class BackgroundTaskService {
       callbackDispatcher,
       isInDebugMode: kDebugMode,
     );
+    // Remove the old placeholder sync job from existing installations.
+    await Workmanager().cancelByUniqueName('2');
   }
 
   Future<void> scheduleAutoReallocationTask() async {
@@ -122,33 +104,6 @@ class BackgroundTaskService {
   Future<void> cancelAutoReallocationTask() async {
     await Workmanager().cancelByUniqueName('1');
     debugPrint('Auto budget reallocation task canceled.');
-  }
-
-  Future<void> scheduleDataSyncTask() async {
-    await Workmanager().registerPeriodicTask(
-      '2',
-      dataSyncTask,
-      frequency: const Duration(hours: 6), // Sync every 6 hours
-      constraints: Constraints(
-        networkType: NetworkType.connected,
-      ),
-      existingWorkPolicy: ExistingWorkPolicy.replace,
-    );
-    debugPrint('Data sync task scheduled.');
-  }
-
-  Future<void> cancelDataSyncTask() async {
-    await Workmanager().cancelByUniqueName('2');
-    debugPrint('Data sync task canceled.');
-  }
-
-  // Update sync task based on settings
-  Future<void> updateSyncTask(bool enabled) async {
-    if (enabled) {
-      await scheduleDataSyncTask();
-    } else {
-      await cancelDataSyncTask();
-    }
   }
 
   Future<void> scheduleRecurringExpenseTask() async {

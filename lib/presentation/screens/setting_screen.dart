@@ -12,7 +12,6 @@ import '../../presentation/viewmodels/budget_viewmodel.dart';
 import '../../data/infrastructure/services/permission_handler_service.dart';
 import '../../data/infrastructure/services/settings_service.dart';
 import '../../data/infrastructure/services/background_task_service.dart';
-import '../../data/infrastructure/services/sync_service.dart';
 import '../../di/injection_container.dart' as di;
 import '../widgets/setting_tile.dart';
 import '../widgets/bottom_nav_bar.dart';
@@ -32,7 +31,6 @@ class SettingScreen extends StatefulWidget {
 
 class _SettingScreenState extends State<SettingScreen> {
   late SettingsService _settingsService;
-  late SyncService _syncService;
   late PermissionHandlerService _permissionHandler;
   late BackgroundTaskService _backgroundTaskService;
   bool _isLoading = true;
@@ -62,18 +60,6 @@ class _SettingScreenState extends State<SettingScreen> {
         }
         // Create a new instance if DI fails
         _settingsService = SettingsService();
-      }
-
-      try {
-        _syncService = di.sl<SyncService>();
-        if (kDebugMode) {
-          debugPrint('✅ SyncService initialized successfully');
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('❌ Error initializing SyncService: $e');
-        }
-        // We'll handle null _syncService in methods that use it
       }
 
       try {
@@ -194,18 +180,12 @@ class _SettingScreenState extends State<SettingScreen> {
         _isCurrencyUpdating = true;
       });
 
-      // Update the currency in settings
-      await _settingsService.updateCurrency(value);
-      if (kDebugMode) {
-        debugPrint('Settings updated with new currency: $value');
-      }
-
-      // Trigger budget currency conversion - this will convert all budget amounts
-      // and save them to Firebase with the new currency
+      // Convert the current month's budget before saving the preference.
       if (kDebugMode) {
         debugPrint('Triggering budget currency conversion to: $value');
       }
       await budgetViewModel.onCurrencyChanged(value);
+      await _settingsService.updateCurrency(value);
 
       // Show a success message to the user
       if (mounted) {
@@ -216,7 +196,7 @@ class _SettingScreenState extends State<SettingScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                'Currency updated to $value. All budgets have been converted.'),
+                'Currency set to $value. The current month budget was converted; older budgets keep their currencies.'),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 1),
           ),
@@ -428,88 +408,6 @@ class _SettingScreenState extends State<SettingScreen> {
     }
   }
 
-  // Handle sync setting toggle
-  Future<void> _handleSyncToggle(bool value) async {
-    try {
-      // Update UI immediately for better responsiveness
-      setState(() {
-        // This will make the toggle respond immediately
-      });
-
-      // Update the setting in SettingsService
-      await _settingsService.updateSyncSetting(value);
-
-      // Ensure we have the required services
-      try {
-        _syncService = di.sl<SyncService>();
-        _backgroundTaskService = di.sl<BackgroundTaskService>();
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('❌ Failed to initialize required services: $e');
-        }
-        throw Exception('Required services are not available');
-      }
-
-      // Update sync service and background task
-      if (value) {
-        // Enable sync in service
-        await _syncService.setSyncEnabled(value);
-
-        // Schedule background sync task
-        await _backgroundTaskService.updateSyncTask(value);
-
-        // Trigger an initial sync
-        _syncService.syncData(fullSync: true);
-      } else {
-        // Disable sync in service
-        await _syncService.setSyncEnabled(value);
-
-        // Cancel background sync task
-        await _backgroundTaskService.updateSyncTask(value);
-      }
-
-      if (mounted) {
-        if (value) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Sync enabled. Your data will be synchronized with the cloud.'),
-              backgroundColor: Colors.green,
-              duration: Duration(seconds: 1),
-            ),
-          );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Sync disabled. Your data will remain local until sync is re-enabled.'),
-              backgroundColor: Colors.grey,
-              duration: Duration(seconds: 1),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('❌ Error updating sync setting: $e');
-      }
-      if (mounted) {
-        // Reset UI state on error
-        setState(() {
-          // Force refresh UI to show correct state
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update sync setting: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 1),
-          ),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final themeViewModel = Provider.of<ThemeViewModel>(context);
@@ -543,79 +441,6 @@ class _SettingScreenState extends State<SettingScreen> {
       body: ListView(
         children: [
           SizedBox(height: AppConstants.spacingSmall.h),
-
-          // Data Sync Section - moved to top
-          SwitchSettingTile(
-            icon: Icons.sync,
-            title: 'Enable Data Sync',
-            subtitle: 'Synchronize your data with the cloud',
-            value: _settingsService.syncEnabled,
-            onChanged: _handleSyncToggle,
-          ),
-
-          // Data Management Section - conditional on sync being enabled
-          if (_settingsService.syncEnabled) ...[
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingLarge.w,
-                vertical: AppConstants.spacingSmall.h,
-              ),
-              child: Text(
-                AppConstants.dataManagementTitle,
-                style: TextStyle(
-                  fontSize: AppConstants.textSizeSmall.sp,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ),
-            _buildDataManagementTile(
-              context,
-              icon: Icons.cloud_sync,
-              title: AppConstants.syncDataTitle,
-              subtitle: 'Manually sync data with cloud',
-              onTap: () {
-                // TODO: Implement manual sync functionality
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Manual sync feature coming soon'),
-                    duration: Duration(seconds: 1),
-                  ),
-                );
-              },
-            ),
-            _buildDataManagementTile(
-              context,
-              icon: Icons.refresh,
-              title: AppConstants.refreshDataTitle,
-              subtitle: 'Reload all data from cloud',
-              onTap: () {
-                // TODO: Implement refresh from cloud functionality
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Refresh from cloud feature coming soon'),
-                    duration: Duration(seconds: 1),
-                  ),
-                );
-              },
-            ),
-            _buildDataManagementTile(
-              context,
-              icon: Icons.backup,
-              title: AppConstants.exportDataTitle,
-              subtitle: 'Export your data as a backup file',
-              onTap: () {
-                // TODO: Implement export functionality
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Export feature coming soon'),
-                    duration: Duration(seconds: 1),
-                  ),
-                );
-              },
-            ),
-            SizedBox(height: AppConstants.spacingMedium.h),
-          ],
 
           // Currency Section
           Stack(
@@ -785,70 +610,5 @@ class _SettingScreenState extends State<SettingScreen> {
     );
   }
 
-  Widget _buildDataManagementTile(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    Widget? trailing,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      elevation: AppConstants.elevationSmall,
-      margin: EdgeInsets.only(
-        bottom: AppConstants.spacingSmall.h,
-        left: AppConstants.spacingLarge.w,
-        right: AppConstants.spacingLarge.w,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-        side: BorderSide(
-          color: Theme.of(context).dividerColor,
-          width: 0.5,
-        ),
-      ),
-      child: ListTile(
-        contentPadding: EdgeInsets.symmetric(
-            horizontal: AppConstants.spacingLarge.w,
-            vertical: AppConstants.spacingXSmall.h),
-        leading: Container(
-          padding: EdgeInsets.all(AppConstants.spacingSmall.w),
-          decoration: BoxDecoration(
-            color: Theme.of(context)
-                .colorScheme
-                .primary
-                .withAlpha((255 * 0.1).toInt()),
-            borderRadius:
-                BorderRadius.circular(AppConstants.borderRadiusSmall.r),
-          ),
-          child: Icon(
-            icon,
-            color: Theme.of(context).colorScheme.primary,
-            size: AppConstants.iconSizeMedium.sp,
-          ),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.w500,
-            fontSize: AppConstants.textSizeLarge.sp,
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: AppConstants.textSizeSmall.sp,
-            color: Colors.grey[600],
-          ),
-        ),
-        trailing: trailing ??
-            Icon(
-              Icons.arrow_forward_ios,
-              size: AppConstants.iconSizeSmall.sp,
-              color: Colors.grey,
-            ),
-        onTap: onTap,
-      ),
-    );
-  }
+
 }

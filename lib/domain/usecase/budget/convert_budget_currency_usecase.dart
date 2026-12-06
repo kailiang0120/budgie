@@ -61,16 +61,8 @@ class ConvertBudgetCurrencyUseCase {
       return convertedBudget;
     } catch (e) {
       debugPrint('💱 ConvertBudgetCurrency: Error in currency conversion: $e');
-      // Reset the conversion flag in case of error to prevent deadlock
       _isConvertingCurrency = false;
-      // Return the original budget on error
-      try {
-        return await _budgetRepository.getBudget(monthId);
-      } catch (fallbackError) {
-        debugPrint(
-            '💱 ConvertBudgetCurrency: Fallback getBudget also failed: $fallbackError');
-        return null;
-      }
+      rethrow;
     }
   }
 

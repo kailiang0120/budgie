@@ -10,7 +10,7 @@ import '../../domain/usecase/budget/reallocate_budget_usecase.dart';
 import '../../data/models/spending_behavior_models.dart';
 import '../../data/models/budget_reallocation_models.dart';
 import '../../data/infrastructure/services/settings_service.dart';
-import '../../data/infrastructure/services/gemini_api_client.dart';
+import '../../data/infrastructure/services/budgie_api_client.dart';
 
 /// ViewModel for managing AI analysis operations
 /// Handles both spending behavior analysis and budget reallocation
@@ -23,7 +23,7 @@ class AnalysisViewModel extends ChangeNotifier {
   final UserBehaviorRepository _userBehaviorRepository;
   final GoalsRepository _goalsRepository;
   final AnalysisRepository _analysisRepository;
-  final GeminiApiClient _apiClient;
+  final BudgieApiClient _apiClient;
   final ReallocateBudgetUseCase _reallocateBudgetUseCase;
 
   // State management
@@ -49,7 +49,7 @@ class AnalysisViewModel extends ChangeNotifier {
     required GoalsRepository goalsRepository,
     required AnalysisRepository analysisRepository,
     required SettingsService settingsService,
-    required GeminiApiClient apiClient,
+    required BudgieApiClient apiClient,
     required ReallocateBudgetUseCase reallocateBudgetUseCase,
   })  : _spendingBehaviorService = spendingBehaviorService,
         _budgetReallocationService = budgetReallocationService,
@@ -105,17 +105,22 @@ class AnalysisViewModel extends ChangeNotifier {
             'User behavior profile not found. Please build the profile in Settings');
       }
 
-      // Get historical expenses (last 30 days)
-      final allExpenses = await _expensesRepository.getExpenses();
-      final cutoffDate = DateTime.now().subtract(const Duration(days: 30));
-      final historicalExpenses = allExpenses
-          .where((expense) => expense.date.isAfter(cutoffDate))
-          .toList();
-
-      if (historicalExpenses.length < 10) {
-        throw Exception(
-            'Not enough expense data for analysis. Please add at least 10 expenses in the last 30 days.');
+      // Analyze the selected calendar month through today (or month end).
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final monthStart = DateTime(selectedDate.year, selectedDate.month);
+      final nextMonthStart = DateTime(selectedDate.year, selectedDate.month + 1);
+      if (monthStart.isAfter(DateTime(now.year, now.month))) {
+        throw Exception('Spending analysis is not available for a future month.');
       }
+      final monthEnd = nextMonthStart.subtract(const Duration(days: 1));
+      final asOfDate = monthEnd.isAfter(today) ? today : monthEnd;
+      final allExpenses = await _expensesRepository.getExpenses();
+      final endDate = asOfDate.add(const Duration(days: 1));
+      final historicalExpenses = allExpenses
+          .where((expense) => !expense.date.isBefore(monthStart) &&
+              expense.date.isBefore(endDate))
+          .toList();
 
       // Get current budget
       final monthId =
@@ -139,6 +144,7 @@ class AnalysisViewModel extends ChangeNotifier {
         historicalExpenses: historicalExpenses,
         currentBudget: currentBudget,
         userProfile: userProfile,
+        asOfDate: asOfDate,
         goals: goals,
       );
 
@@ -172,7 +178,7 @@ class AnalysisViewModel extends ChangeNotifier {
         userProfile: AnalysisUserProfileData.fromProfile(userProfile),
         financialGoals:
             goals.map((g) => AnalysisFinancialGoalData.fromGoal(g)).toList(),
-        analysisDate: DateTime.now(),
+        analysisDate: asOfDate,
       );
 
       if (kDebugMode) {
@@ -405,7 +411,7 @@ class AnalysisViewModel extends ChangeNotifier {
       buffer.writeln(
           '  Spent: ${categoryInsight.spentAmount} / Budget: ${categoryInsight.budgetAmount}');
       buffer.writeln(
-          '  Utilization: ${(categoryInsight.utilizationRate * 100).toStringAsFixed(1)}%');
+          '  Utilization: ${categoryInsight.utilizationRate.toStringAsFixed(1)}%');
       buffer.writeln('  Insight: ${categoryInsight.insight}');
       if (categoryInsight.recommendation != null) {
         buffer.writeln('  Recommendation: ${categoryInsight.recommendation}');

@@ -25,7 +25,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
       return localBudget;
     } catch (e) {
       debugPrint('🔍 BudgetRepository: Error getting budget: $e');
-      return null;
+      rethrow;
     }
   }
 
@@ -139,7 +139,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
     } catch (e) {
       debugPrint(
           '🔍 BudgetRepository: Error getting previous month budgets with savings: $e');
-      return [];
+      rethrow;
     }
   }
 }

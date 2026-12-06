@@ -19,7 +19,7 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
       return localExpenses;
     } catch (e) {
       debugPrint('Error getting expenses: $e');
-      return [];
+      rethrow;
     }
   }
 

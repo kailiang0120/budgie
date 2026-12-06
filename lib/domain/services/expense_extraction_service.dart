@@ -4,11 +4,11 @@ import 'package:flutter/foundation.dart';
 import '../entities/category.dart' as app_category;
 import '../../data/models/expense_detection_models.dart';
 import '../../di/injection_container.dart' as di;
-import '../../data/infrastructure/services/gemini_api_client.dart';
+import '../../data/infrastructure/services/budgie_api_client.dart';
 import '../../data/infrastructure/services/notification_service.dart';
 
 /// Abstract interface for expense detail extraction using hybrid approach
-/// Classification uses local TensorFlow models, extraction uses API backend
+/// Locally filters likely payment alerts and asks the API to validate details.
 abstract class ExpenseExtractionService {
   /// Classify if notification contains expense data using local TensorFlow model
   Future<bool> classifyNotification({
@@ -27,6 +27,7 @@ abstract class ExpenseExtractionService {
     String? packageName,
     Map<String, dynamic>? additionalContext,
     required List<String> availableCategories,
+    DateTime? timestamp,
   });
 
   /// Check if the services (local TensorFlow model and API backend) are healthy
@@ -37,8 +38,8 @@ abstract class ExpenseExtractionService {
 ///
 /// This service handles the business logic for extracting detailed expense information
 /// from notification text using a hybrid approach:
-/// 1. Local TensorFlow model for classification (determines if notification contains expense data)
-/// 2. API backend for detailed extraction (extracts structured expense information)
+/// 1. A cheap local source/content filter
+/// 2. API validation and structured expense extraction
 /// It defines what constitutes valid extracted data and how extraction should work.
 ///
 /// Usage example:
@@ -110,10 +111,10 @@ class ExpenseExtractionDomainService {
             'Notification service not injected. Call setNotificationService() first.');
       }
 
-      // Initialize GeminiApiClient with connectivity service
+      // Initialize BudgieApiClient with connectivity service
       try {
-        final geminiApiClient = di.sl<GeminiApiClient>();
-        await geminiApiClient.initialize(modelPreset: 'gemma3_27b');
+        final budgieApiClient = di.sl<BudgieApiClient>();
+        await budgieApiClient.initialize(modelPreset: 'gemma3_27b');
         debugPrint(
             '✅ ExpenseExtractionDomainService: Gemini API client initialized');
       } catch (e) {
@@ -180,6 +181,8 @@ class ExpenseExtractionDomainService {
     required String source,
     String? packageName,
     Map<String, dynamic>? additionalContext,
+    DateTime? timestamp,
+    String? eventId,
   }) async {
     try {
       await _ensureInitialized();
@@ -210,6 +213,8 @@ class ExpenseExtractionDomainService {
         source: source,
         packageName: packageName,
         additionalContext: additionalContext,
+        timestamp: timestamp,
+        eventId: eventId,
       );
     } catch (e) {
       debugPrint('❌ ExpenseExtractionDomainService: Processing failed: $e');
@@ -227,6 +232,8 @@ class ExpenseExtractionDomainService {
     required String source,
     String? packageName,
     Map<String, dynamic>? additionalContext,
+    DateTime? timestamp,
+    String? eventId,
   }) async {
     if (title.trim().isEmpty && content.trim().isEmpty) {
       debugPrint('🤖 ExpenseExtractionDomainService: Empty notification text');
@@ -253,6 +260,7 @@ class ExpenseExtractionDomainService {
         packageName: packageName,
         additionalContext: additionalContext,
         availableCategories: availableCategories,
+        timestamp: timestamp,
       );
 
       final processingTime = DateTime.now().difference(startTime);
@@ -272,6 +280,8 @@ class ExpenseExtractionDomainService {
           content: content,
           source: source,
           packageName: packageName ?? 'unknown',
+          timestamp: timestamp ?? DateTime.now(),
+          eventId: eventId,
         );
 
         return validatedResult;
@@ -295,14 +305,17 @@ class ExpenseExtractionDomainService {
     required String content,
     required String source,
     required String packageName,
+    required DateTime timestamp,
+    String? eventId,
   }) async {
     try {
       // Generate a simple detection ID for notification payload
-      final detectionId = DateTime.now().millisecondsSinceEpoch.toString();
+      final detectionId = eventId ?? '$packageName:${timestamp.millisecondsSinceEpoch}';
 
       await _notificationService?.sendExpenseDetectedNotification(
         detectionId: detectionId,
         extractionResult: result,
+        timestamp: timestamp,
       );
     } catch (e) {
       debugPrint(

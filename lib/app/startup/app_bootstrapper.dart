@@ -1,16 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../data/infrastructure/config/firebase_options.dart';
 import '../../data/infrastructure/services/background_task_service.dart';
 import '../../data/infrastructure/services/notification_service.dart';
 import '../../data/infrastructure/services/permission_handler_service.dart';
 import '../../data/infrastructure/services/settings_service.dart';
-import '../../data/infrastructure/services/sync_service.dart';
 import '../../di/injection_container.dart' as di;
 import '../../domain/services/expense_extraction_service.dart';
 import '../../domain/usecase/expense/process_recurring_expenses_usecase.dart';
@@ -20,7 +17,6 @@ import '../../presentation/viewmodels/theme_viewmodel.dart';
 
 /// Coordinates all synchronous and deferred application start-up work.
 class AppBootstrapper {
-  bool _firebaseInitialized = false;
 
   /// Initializes the critical services that must be ready before the UI renders.
   Future<void> ensureCoreServices() async {
@@ -66,7 +62,6 @@ class AppBootstrapper {
   /// Schedules background initialization once the first frame has rendered.
   void startPostLaunchServices() {
     unawaited(Future.microtask(_completeSettingsInitialization));
-    unawaited(Future.microtask(_initializeFirebaseIfNeeded));
 
     unawaited(Future.delayed(const Duration(milliseconds: 500), () async {
       if (kDebugMode) {
@@ -75,7 +70,6 @@ class AppBootstrapper {
 
       try {
         await Future.wait([
-          _initializeSyncService(),
           _initializeNotificationServices(),
           di.sl<BackgroundTaskService>().initialize(),
         ]);
@@ -129,26 +123,6 @@ class AppBootstrapper {
     } catch (e) {
       if (kDebugMode) {
         debugPrint('?? SettingsService deferred initialization error: $e');
-      }
-    }
-  }
-
-  Future<void> _initializeFirebaseIfNeeded() async {
-    if (_firebaseInitialized) {
-      return;
-    }
-
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-      _firebaseInitialized = true;
-      if (kDebugMode) {
-        debugPrint('? Firebase initialized');
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('?? Firebase initialization error: $e');
       }
     }
   }
@@ -249,39 +223,6 @@ class AppBootstrapper {
     } catch (e) {
       if (kDebugMode) {
         debugPrint('? Main: Error refreshing app data: $e');
-      }
-    }
-  }
-
-  Future<void> _initializeSyncService() async {
-    try {
-      final syncService = di.sl<SyncService>();
-      final settingsService = di.sl<SettingsService>();
-
-      await syncService.initialize(startPeriodicSync: false);
-      if (kDebugMode) {
-        debugPrint('? SyncService initialized');
-      }
-
-      if (settingsService.syncEnabled) {
-        syncService.initialize(startPeriodicSync: true);
-        if (kDebugMode) {
-          debugPrint('? SyncService periodic sync enabled');
-        }
-
-        final backgroundTaskService = di.sl<BackgroundTaskService>();
-        await backgroundTaskService.updateSyncTask(true);
-
-        Future.delayed(const Duration(seconds: 3), () {
-          syncService.forceFullSync();
-          if (kDebugMode) {
-            debugPrint('?? Initial sync started');
-          }
-        });
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('?? Sync service initialization error: $e');
       }
     }
   }

@@ -32,9 +32,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   // Individual permission request tracking
   final Map<String, bool> _permissionRequestStates = {
     'Notifications': false,
-    'Storage': false,
-    'Camera': false,
-    'Location': false,
   };
 
   // Permission status tracking with descriptions
@@ -46,30 +43,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       'required': true,
       'color': AppTheme.primaryColorDark,
       'available': true,
-    },
-    'Storage': {
-      'granted': false,
-      'description': 'Save receipts and export your financial data',
-      'icon': Icons.folder_outlined,
-      'required': true,
-      'color': AppTheme.secondaryColorDark,
-      'available': true,
-    },
-    'Camera': {
-      'granted': false,
-      'description': 'Scan receipts and documents for expense tracking',
-      'icon': Icons.camera_alt_outlined,
-      'required': false,
-      'color': AppTheme.successColorDark,
-      'available': false, // Coming soon
-    },
-    'Location': {
-      'granted': false,
-      'description': 'Location-based expense tracking and merchant detection',
-      'icon': Icons.location_on_outlined,
-      'required': false,
-      'color': AppTheme.warningColorDark,
-      'available': false, // Coming soon
     },
   };
 
@@ -114,18 +87,15 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   Future<void> _checkInitialPermissions() async {
     final permissionService = di.sl<PermissionHandlerService>();
 
-    // Only check permissions for available features
-    final storage = await permissionService.hasStoragePermission();
     final notifications = await permissionService
         .hasPermissionsForFeature(PermissionFeature.notifications);
 
     if (mounted) {
       setState(() {
-        _permissionStatus['Storage']!['granted'] = storage;
-        _permissionStatus['Notifications']!['granted'] = notifications;
-        // Camera and Location remain false as they're not available yet
-        _permissionStatus['Camera']!['granted'] = false;
-        _permissionStatus['Location']!['granted'] = false;
+        final notificationStatus = _permissionStatus['Notifications'];
+        if (notificationStatus != null) {
+          notificationStatus['granted'] = notifications;
+        }
       });
     }
   }
@@ -175,7 +145,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   /// Request individual permission and update UI in real-time
   Future<void> _requestIndividualPermission(String permissionName) async {
     // Check if permission is available for request
-    if (!_permissionStatus[permissionName]!['available']) {
+    final permissionStatus = _permissionStatus[permissionName];
+    if (permissionStatus == null || permissionStatus['available'] != true) {
       // Show coming soon message for unavailable permissions
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -205,18 +176,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           );
           granted = result.isGranted;
           break;
-        case 'Storage':
-          granted = await permissionService.requestStoragePermission();
-          break;
-        case 'Camera':
-        case 'Location':
-          // These are not available yet, shouldn't reach here
-          return;
       }
 
       if (mounted) {
         setState(() {
-          _permissionStatus[permissionName]!['granted'] = granted;
+          permissionStatus['granted'] = granted;
           _permissionRequestStates[permissionName] = false;
         });
 
@@ -273,27 +237,13 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       final settingsService = di.sl<SettingsService>();
 
       final hasNotifications =
-          _permissionStatus['Notifications']!['granted'] as bool;
-      final hasStorage = _permissionStatus['Storage']!['granted'] as bool;
-      final hasCamera = _permissionStatus['Camera']!['granted'] as bool;
-      final hasLocation = _permissionStatus['Location']!['granted'] as bool;
+          _permissionStatus['Notifications']?['granted'] as bool? ?? false;
 
       // Update settings to match actual permissions
       if (hasNotifications != settingsService.allowNotification) {
         await settingsService.updateNotificationSetting(hasNotifications);
       }
 
-      if (hasStorage != settingsService.storageEnabled) {
-        await settingsService.updateStorageSetting(hasStorage);
-      }
-
-      if (hasCamera != settingsService.cameraEnabled) {
-        await settingsService.updateCameraSetting(hasCamera);
-      }
-
-      if (hasLocation != settingsService.locationEnabled) {
-        await settingsService.updateLocationSetting(hasLocation);
-      }
     } catch (e) {
       debugPrint('⚠️ Error updating settings based on permissions: $e');
     }

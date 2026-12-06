@@ -4,6 +4,7 @@ import '../../domain/entities/expense.dart';
 import '../../domain/repositories/expenses_repository.dart';
 import '../../data/infrastructure/errors/app_error.dart';
 import '../../data/infrastructure/services/settings_service.dart';
+import '../../data/infrastructure/services/currency_conversion_service.dart';
 import '../../data/infrastructure/network/connectivity_service.dart';
 import '../../domain/usecase/expense/add_expense_usecase.dart';
 import '../../domain/usecase/expense/update_expense_usecase.dart';
@@ -23,6 +24,7 @@ class ExpensesViewModel extends ChangeNotifier
   final ExpensesRepository _expensesRepository;
   final ConnectivityService _connectivityService;
   final SettingsService _settingsService;
+  final CurrencyConversionService _currencyConversionService;
   final AddExpenseUseCase _addExpenseUseCase;
   final UpdateExpenseUseCase _updateExpenseUseCase;
   final DeleteExpenseUseCase _deleteExpenseUseCase;
@@ -58,17 +60,11 @@ class ExpensesViewModel extends ChangeNotifier
   // Current filter mode (day, month, or year)
   FilterMode _filterMode = DateFilterMode.month;
 
-  static const Map<String, Map<String, double>> _fallbackConversionRates = {
-    'MYR': {'USD': 0.21, 'EUR': 0.19, 'GBP': 0.17},
-    'USD': {'MYR': 4.73, 'EUR': 0.92, 'GBP': 0.79},
-    'EUR': {'MYR': 5.26, 'USD': 1.09, 'GBP': 0.86},
-    'GBP': {'MYR': 6.12, 'USD': 1.26, 'EUR': 1.16},
-  };
-
   ExpensesViewModel({
     required ExpensesRepository expensesRepository,
     required ConnectivityService connectivityService,
     required SettingsService settingsService,
+    required CurrencyConversionService currencyConversionService,
     required AddExpenseUseCase addExpenseUseCase,
     required UpdateExpenseUseCase updateExpenseUseCase,
     required DeleteExpenseUseCase deleteExpenseUseCase,
@@ -78,6 +74,7 @@ class ExpensesViewModel extends ChangeNotifier
   })  : _expensesRepository = expensesRepository,
         _connectivityService = connectivityService,
         _settingsService = settingsService,
+        _currencyConversionService = currencyConversionService,
         _addExpenseUseCase = addExpenseUseCase,
         _updateExpenseUseCase = updateExpenseUseCase,
         _deleteExpenseUseCase = deleteExpenseUseCase,
@@ -95,7 +92,7 @@ class ExpensesViewModel extends ChangeNotifier
       _isOffline = !isConnected;
 
       // Only reload data when going from offline to online to avoid redundant operations
-      if (wasOffline && isConnected && _settingsService.syncEnabled) {
+      if (wasOffline && isConnected) {
         if (kDebugMode) {
           debugPrint(
               '🔄 ExpensesViewModel: Network connection restored, triggering sync and reload');
@@ -201,7 +198,6 @@ class ExpensesViewModel extends ChangeNotifier
   String get currentCurrency => _settingsService.currency;
   bool get allowNotification => _settingsService.allowNotification;
   bool get autoBudget => _settingsService.autoBudget;
-  bool get syncEnabled => _settingsService.syncEnabled;
 
   /// Set selected month with screen context
   void setSelectedMonth(DateTime month,
@@ -391,8 +387,7 @@ class ExpensesViewModel extends ChangeNotifier
   /// Calculate daily spending pattern for a month (returns map of day -> amount)
   Future<Map<int, double>> calculateDailySpendingPattern(
       DateTime selectedMonth) async {
-    try {
-      final Map<int, double> dailyTotals = {};
+    final Map<int, double> dailyTotals = {};
 
       // Get the number of days in the selected month
       final daysInMonth =
@@ -412,47 +407,20 @@ class ExpensesViewModel extends ChangeNotifier
         final day = expense.date.day;
 
         // Convert currency if needed
-        double convertedAmount = expense.amount;
-        if (expense.currency != currentCurrency) {
-          // Use approximate conversion for display purposes
-          convertedAmount = _convertCurrency(
-              expense.amount, expense.currency, currentCurrency);
-        }
+        final convertedAmount = expense.currency == currentCurrency
+            ? expense.amount
+            : await _currencyConversionService.convertCurrency(
+                expense.amount, expense.currency, currentCurrency);
 
         dailyTotals[day] = (dailyTotals[day] ?? 0.0) + convertedAmount;
       }
 
-      return dailyTotals;
-    } catch (e, stackTrace) {
-      _handleError(e, stackTrace);
-      return {};
-    }
-  }
-
-  /// Simple currency conversion helper (can be enhanced with real-time rates)
-  double _convertCurrency(
-      double amount, String fromCurrency, String toCurrency) {
-    if (fromCurrency == toCurrency) {
-      return amount;
-    }
-
-    final rate = _fallbackConversionRates[fromCurrency]?[toCurrency];
-
-    if (rate == null) {
-      if (kDebugMode) {
-        debugPrint(
-            '⚠️ ExpensesViewModel: Missing conversion rate for $fromCurrency -> $toCurrency, returning original amount');
-      }
-      return amount;
-    }
-
-    return amount * rate;
+    return dailyTotals;
   }
 
   /// Calculate yearly spending totals by month
   Future<Map<int, double>> calculateYearlySpendingPattern(int year) async {
-    try {
-      final Map<int, double> monthlyTotals = {};
+    final Map<int, double> monthlyTotals = {};
 
       // Initialize all months with 0
       for (int month = 1; month <= 12; month++) {
@@ -468,20 +436,15 @@ class ExpensesViewModel extends ChangeNotifier
         final month = expense.date.month;
 
         // Convert currency if needed
-        double convertedAmount = expense.amount;
-        if (expense.currency != currentCurrency) {
-          convertedAmount = _convertCurrency(
-              expense.amount, expense.currency, currentCurrency);
-        }
+        final convertedAmount = expense.currency == currentCurrency
+            ? expense.amount
+            : await _currencyConversionService.convertCurrency(
+                expense.amount, expense.currency, currentCurrency);
 
         monthlyTotals[month] = (monthlyTotals[month] ?? 0.0) + convertedAmount;
       }
 
-      return monthlyTotals;
-    } catch (e, stackTrace) {
-      _handleError(e, stackTrace);
-      return {};
-    }
+    return monthlyTotals;
   }
 
   /// Set filter mode and date

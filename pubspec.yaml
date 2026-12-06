@@ -19,9 +19,6 @@ dependencies:
   provider: ^6.1.5
   get_it: ^7.6.4
 
-  # Firebase (core only for optional services)
-  firebase_core: ^2.24.2
-
   # Background Processing
   workmanager: ^0.6.0
 
@@ -48,9 +45,6 @@ dependencies:
   http: ^1.2.1
   equatable: ^2.0.5
 
-  # TensorFlow Lite for machine learning inference
-  tflite_flutter: ^0.11.0
-
   # Local Notifications
   flutter_local_notifications: ^19.2.1
   timezone: ^0.10.0
@@ -70,8 +64,6 @@ flutter:
   assets:
     - assets/images/
     - assets/icons/
-    - assets/models/
-    - assets/models/classifier/
 
   fonts:
     - family: Lexend

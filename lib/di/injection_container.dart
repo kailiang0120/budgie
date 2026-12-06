@@ -32,12 +32,11 @@ import '../data/infrastructure/services/background_task_service.dart';
 import '../data/infrastructure/services/currency_conversion_service.dart';
 
 import '../data/infrastructure/services/expense_extraction_service_impl.dart';
-import '../data/infrastructure/services/gemini_api_client.dart';
+import '../data/infrastructure/services/budgie_api_client.dart';
 import '../data/infrastructure/services/notification_listener_service.dart';
 import '../data/infrastructure/services/notification_service.dart';
 import '../data/infrastructure/services/permission_handler_service.dart';
 import '../data/infrastructure/services/settings_service.dart';
-import '../data/infrastructure/services/sync_service.dart';
 import '../domain/services/budget_calculation_service.dart';
 import '../domain/services/budget_reallocation_service.dart';
 import '../domain/services/goal_funding_service.dart';
@@ -121,18 +120,13 @@ Future<void> init() async {
   // =================================================================
   sl.registerLazySingleton<ConnectivityService>(
       () => ConnectivityServiceImpl());
-  sl.registerLazySingleton(() => GeminiApiClient());
+  sl.registerLazySingleton(() => BudgieApiClient());
   sl.registerLazySingleton(() => SettingsService());
   sl.registerLazySingleton(() => NotificationService());
   sl.registerLazySingleton(() => PermissionHandlerService());
   sl.registerLazySingleton(() => NotificationListenerService());
 
   sl.registerLazySingleton(() => BackgroundTaskService());
-  sl.registerLazySingleton(() => SyncService(
-      expensesRepository: sl(),
-      budgetRepository: sl(),
-      connectivityService: sl(),
-      settingsService: sl()));
 
   sl.registerLazySingleton(() {
     final service = CurrencyConversionService();
@@ -161,12 +155,13 @@ Future<void> init() async {
         userBehaviorRepository: sl<UserBehaviorRepository>(),
         goalsRepository: sl<GoalsRepository>(),
         analysisRepository: sl<AnalysisRepository>(),
-        geminiApiClient: sl<GeminiApiClient>(),
+        budgieApiClient: sl<BudgieApiClient>(),
         settingsService: sl<SettingsService>(),
+        reallocateBudgetUseCase: sl<ReallocateBudgetUseCase>(),
       ));
   sl.registerLazySingleton(() {
     final service = SpendingBehaviorAnalysisService();
-    service.setGeminiApiClient(sl<GeminiApiClient>());
+    service.setBudgieApiClient(sl<BudgieApiClient>());
     service.setConnectivityService(sl<ConnectivityService>());
     return service;
   });
@@ -187,9 +182,7 @@ Future<void> init() async {
   sl.registerLazySingleton(() => RefreshBudgetUseCase(
       budgetRepository: sl(),
       expensesRepository: sl(),
-      budgetCalculationService: sl(),
-      settingsService: sl(),
-      loadBudgetUseCase: sl()));
+      budgetCalculationService: sl()));
   sl.registerLazySingleton(() => SaveBudgetUseCase(budgetRepository: sl()));
   sl.registerLazySingleton(() => ReallocateBudgetUseCase(
       budgetRepository: sl(),
@@ -202,8 +195,8 @@ Future<void> init() async {
       refreshBudgetUseCase: sl(),
       connectivityService: sl(),
       settingsService: sl()));
-  sl.registerLazySingleton(
-      () => CalculateExpenseTotalsUseCase(settingsService: sl()));
+  sl.registerLazySingleton(() => CalculateExpenseTotalsUseCase(
+      settingsService: sl(), currencyConversionService: sl()));
   sl.registerLazySingleton(() => DeleteExpenseUseCase(
       expensesRepository: sl(),
       refreshBudgetUseCase: sl(),
@@ -232,7 +225,8 @@ Future<void> init() async {
       goalsRepository: sl(),
       budgetRepository: sl(),
       expensesRepository: sl(),
-      fundingService: sl()));
+      fundingService: sl(),
+      database: sl<AppDatabase>()));
 
   // =================================================================
   // ViewModels
@@ -250,6 +244,7 @@ Future<void> init() async {
         expensesRepository: sl(),
         connectivityService: sl(),
         settingsService: sl(),
+        currencyConversionService: sl(),
         loadExpensesUseCase: sl(),
         addExpenseUseCase: sl(),
         updateExpenseUseCase: sl(),
@@ -280,7 +275,7 @@ Future<void> init() async {
         goalsRepository: sl<GoalsRepository>(),
         analysisRepository: sl<AnalysisRepository>(),
         settingsService: sl<SettingsService>(),
-        apiClient: sl<GeminiApiClient>(),
+        apiClient: sl<BudgieApiClient>(),
         reallocateBudgetUseCase: sl<ReallocateBudgetUseCase>(),
       ));
 }

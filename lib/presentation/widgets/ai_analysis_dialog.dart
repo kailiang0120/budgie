@@ -1031,7 +1031,8 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           ),
           SizedBox(height: AppConstants.spacingSmall.h),
           LinearProgressIndicator(
-            value: (categoryInsight.utilizationRate ?? 0.0).clamp(0.0, 1.0),
+            value: ((categoryInsight.utilizationRate ?? 0.0) / 100)
+                .clamp(0.0, 1.0),
             backgroundColor: Theme.of(context).dividerColor,
             valueColor: AlwaysStoppedAnimation<Color>(
               _getStatusColor(categoryInsight.status),

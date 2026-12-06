@@ -25,7 +25,7 @@ class GoalsRepositoryImpl implements GoalsRepository {
       return goals.map(_mapToFinancialGoal).toList();
     } catch (e) {
       debugPrint('🎯 GoalsRepository: Error getting active goals: $e');
-      return [];
+      rethrow;
     }
   }
 

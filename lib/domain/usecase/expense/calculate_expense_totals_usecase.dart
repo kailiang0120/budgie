@@ -1,14 +1,15 @@
 import 'dart:collection';
 
 import 'package:budgie/domain/entities/category.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../entities/expense.dart';
 import '../../../data/infrastructure/services/settings_service.dart';
+import '../../../data/infrastructure/services/currency_conversion_service.dart';
 
 /// Use case for calculating expense totals and category totals
 class CalculateExpenseTotalsUseCase {
   final SettingsService _settingsService;
+  final CurrencyConversionService _currencyConversionService;
 
   String? _lastCacheKey;
   Map<String, double> _cachedCategoryTotals = const <String, double>{};
@@ -16,53 +17,48 @@ class CalculateExpenseTotalsUseCase {
       _emptyUnmodifiableMap;
   double _cachedTotal = 0.0;
 
-  static const Map<String, Map<String, double>> _fallbackRates = {
-    'MYR': {'USD': 0.21, 'EUR': 0.19, 'GBP': 0.17},
-    'USD': {'MYR': 4.73, 'EUR': 0.92, 'GBP': 0.79},
-    'EUR': {'MYR': 5.26, 'USD': 1.09, 'GBP': 0.86},
-    'GBP': {'MYR': 6.12, 'USD': 1.26, 'EUR': 1.16},
-  };
-
   static final UnmodifiableMapView<String, double> _emptyUnmodifiableMap =
       UnmodifiableMapView(const <String, double>{});
 
   CalculateExpenseTotalsUseCase({
     required SettingsService settingsService,
-  }) : _settingsService = settingsService;
+    required CurrencyConversionService currencyConversionService,
+  })  : _settingsService = settingsService,
+        _currencyConversionService = currencyConversionService;
 
-  Future<Map<String, double>> getCategoryTotals(List<Expense> expenses) {
+  Future<Map<String, double>> getCategoryTotals(List<Expense> expenses) async {
     if (expenses.isEmpty) {
       _resetCache(currency: _settingsService.currency, keySuffix: 'empty');
-      return SynchronousFuture(_emptyUnmodifiableMap);
+      return _emptyUnmodifiableMap;
     }
 
     final String targetCurrency = _settingsService.currency;
     final cacheKey = _buildCacheKey(expenses, targetCurrency);
 
     if (_lastCacheKey != cacheKey) {
-      _refreshCache(expenses, cacheKey, targetCurrency);
+      await _refreshCache(expenses, cacheKey, targetCurrency);
     }
 
-    return SynchronousFuture(_cachedCategoryTotalsView);
+    return _cachedCategoryTotalsView;
   }
 
-  Future<double> getTotalExpenses(List<Expense> expenses) {
+  Future<double> getTotalExpenses(List<Expense> expenses) async {
     if (expenses.isEmpty) {
       _resetCache(currency: _settingsService.currency, keySuffix: 'empty');
-      return SynchronousFuture(0.0);
+      return 0.0;
     }
 
     final String targetCurrency = _settingsService.currency;
     final cacheKey = _buildCacheKey(expenses, targetCurrency);
 
     if (_lastCacheKey != cacheKey) {
-      _refreshCache(expenses, cacheKey, targetCurrency);
+      await _refreshCache(expenses, cacheKey, targetCurrency);
     }
 
-    return SynchronousFuture(_cachedTotal);
+    return _cachedTotal;
   }
 
-  void _refreshCache(
+  Future<void> _refreshCache(
     List<Expense> expenses,
     String cacheKey,
     String targetCurrency,
@@ -71,7 +67,10 @@ class CalculateExpenseTotalsUseCase {
     double total = 0.0;
 
     for (final expense in expenses) {
-      final double convertedAmount = _convertAmount(expense, targetCurrency);
+      final double convertedAmount = expense.currency == targetCurrency
+          ? expense.amount
+          : await _currencyConversionService.convertCurrency(
+              expense.amount, expense.currency, targetCurrency);
       final String categoryId = expense.category.id;
 
       categoryTotals[categoryId] =
@@ -93,32 +92,6 @@ class CalculateExpenseTotalsUseCase {
     _cachedCategoryTotals = const <String, double>{};
     _cachedCategoryTotalsView = _emptyUnmodifiableMap;
     _cachedTotal = 0.0;
-  }
-
-  double _convertAmount(Expense expense, String targetCurrency) {
-    if (expense.currency == targetCurrency) {
-      return expense.amount;
-    }
-
-    final rate = _getApproximateConversionRate(
-      expense.currency,
-      targetCurrency,
-    );
-    return expense.amount * rate;
-  }
-
-  double _getApproximateConversionRate(String from, String to) {
-    if (from == to) return 1.0;
-
-    final rate = _fallbackRates[from]?[to];
-    if (rate != null) {
-      return rate;
-    }
-
-    if (kDebugMode) {
-      debugPrint('No conversion rate found for $from to $to, using 1.0');
-    }
-    return 1.0;
   }
 
   String _buildCacheKey(List<Expense> expenses, String targetCurrency) {

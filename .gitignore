@@ -50,3 +50,6 @@ app.*.map.json
 
 # Budgie-specific files
 budgie_key.jks
+
+/android/app/build/
+/local.properties
