@@ -5,15 +5,17 @@ allprojects {
     }
 }
 
- gradle.beforeProject { project ->
-     def newBuildDir = file("${rootDir}/../build/${project.name}")
-     project.buildDir = newBuildDir
- }
+def newBuildDir = rootProject.layout.buildDirectory.dir("../../build").get()
+rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
-    evaluationDependsOn(':app')
+    def newSubprojectBuildDir = newBuildDir.dir(project.name)
+    project.layout.buildDirectory.value(newSubprojectBuildDir)
+}
+subprojects {
+    project.evaluationDependsOn(':app')
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }
