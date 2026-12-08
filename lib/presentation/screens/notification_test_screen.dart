@@ -14,6 +14,7 @@ import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 import '../utils/snackbar_utils.dart';
 import '../widgets/custom_card.dart';
+import '../widgets/status_badge.dart';
 import '../widgets/submit_button.dart';
 
 /// Test screen for notification processing and expense detection
@@ -453,6 +454,8 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -460,17 +463,24 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
           style: TextStyle(
             fontSize: AppConstants.textSizeXLarge.sp,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).textTheme.titleMedium?.color,
+            color: theme.textTheme.titleMedium?.color,
           ),
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.refresh, size: AppConstants.iconSizeMedium.sp),
-            onPressed: _checkServiceHealth,
-            tooltip: 'Refresh Status',
+            icon: Icon(Icons.refresh_rounded, size: AppConstants.iconSizeMedium.sp),
+            onPressed: _refreshListenerState,
+            tooltip: 'Refresh Listener State',
           ),
         ],
-        elevation: AppConstants.elevationSmall,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 0.75,
+            thickness: 0.75,
+            color: theme.dividerColor.withValues(alpha: 0.6),
+          ),
+        ),
       ),
       body: _isLoading
           ? Center(
@@ -517,38 +527,16 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return CustomCard.withTitle(
-      title: 'Expense Detection Test Overview',
+      title: 'Test Overview',
       icon: Icons.info_outline,
       iconColor: colorScheme.primary,
       margin: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Test the notification-based expense detection system:',
-            style: TextStyle(
-              fontSize: AppConstants.textSizeMedium.sp,
-              fontWeight: FontWeight.w500,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          SizedBox(height: AppConstants.spacingSmall.h),
-          ...[
-            '• Test classification and extraction pipeline',
-            '• Monitor notification listening service',
-            '• View detailed processing logs',
-            '• Extract: Amount, Merchant, Currency, Payment Method',
-          ].map((item) => Padding(
-                padding: EdgeInsets.only(bottom: AppConstants.spacingXSmall.h),
-                child: Text(
-                  item,
-                  style: TextStyle(
-                    fontSize: AppConstants.textSizeSmall.sp,
-                    color: appColors.textSecondary,
-                  ),
-                ),
-              )),
-        ],
+      child: Text(
+        'Check listener status, permissions, and detection logs.',
+        style: TextStyle(
+          fontSize: AppConstants.textSizeSmall.sp,
+          color: appColors.textSecondary,
+        ),
       ),
     );
   }
@@ -567,7 +555,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Detailed System Status',
+                  'System Status',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeLarge.sp,
                     fontWeight: FontWeight.w600,
@@ -575,13 +563,11 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
                   ),
                 ),
               ),
-              SubmitButton(
-                text: AppConstants.refreshButtonText,
-                icon: Icons.refresh,
-                isLoading: false,
-                height: AppConstants.componentHeightSmall,
-                borderRadius: AppConstants.borderRadiusMedium,
-                onPressed: _checkServiceHealth,
+              SizedBox(width: AppConstants.spacingSmall.w),
+              StatusBadge(
+                label: _listenerState,
+                color: _getListenerStateColor(context),
+                compact: true,
               ),
             ],
           ),
@@ -688,39 +674,34 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
     return CustomCard.withTitle(
       title: 'Service Controls',
       margin: EdgeInsets.zero,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: SubmitButton(
-              text: 'Request Permissions',
-              icon: Icons.security,
-              isLoading: false,
-              color: appColors.info,
-              foregroundColor: appColors.onInfo,
-              borderRadius: AppConstants.borderRadiusMedium,
-              height: AppConstants.componentHeightStandard,
-              onPressed: _requestPermissions,
-            ),
+          SubmitButton(
+            text: _notificationSettingEnabled
+                ? (_isListening ? 'Stop Listener' : 'Start Listener')
+                : 'Setting Disabled',
+            icon: _isListening ? Icons.stop_rounded : Icons.play_arrow_rounded,
+            isLoading: false,
+            enabled: _notificationSettingEnabled,
+            color: _notificationSettingEnabled
+                ? (_isListening ? appColors.warning : appColors.success)
+                : appColors.textMuted,
+            foregroundColor: _notificationSettingEnabled
+                ? (_isListening ? appColors.onWarning : appColors.onSuccess)
+                : Theme.of(context).colorScheme.onPrimary,
+            borderRadius: AppConstants.borderRadiusMedium,
+            height: AppConstants.componentHeightStandard,
+            onPressed: _startStopListener,
           ),
-          SizedBox(width: AppConstants.spacingMedium.w),
-          Expanded(
-            child: SubmitButton(
-              text: _notificationSettingEnabled
-                  ? (_isListening ? 'Stop Listener' : 'Start Listener')
-                  : 'Setting Disabled',
-              icon: _isListening ? Icons.stop : Icons.play_arrow,
-              isLoading: false,
-              enabled: _notificationSettingEnabled,
-              color: _notificationSettingEnabled
-                  ? (_isListening ? appColors.warning : appColors.success)
-                  : appColors.textMuted,
-              foregroundColor: _notificationSettingEnabled
-                  ? (_isListening ? appColors.onWarning : appColors.onSuccess)
-                  : Theme.of(context).colorScheme.onPrimary,
-              borderRadius: AppConstants.borderRadiusMedium,
-              height: AppConstants.componentHeightStandard,
-              onPressed: _startStopListener,
-            ),
+          SizedBox(height: AppConstants.spacingSmall.h),
+          SubmitButton.tonal(
+            text: 'Permissions',
+            icon: Icons.security_rounded,
+            color: appColors.info,
+            borderRadius: AppConstants.borderRadiusMedium,
+            height: AppConstants.componentHeightStandard,
+            onPressed: _requestPermissions,
           ),
         ],
       ),
@@ -750,7 +731,8 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
               Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.copy, size: AppConstants.iconSizeSmall.sp),
+                    icon: Icon(Icons.copy_rounded,
+                        size: AppConstants.iconSizeSmall.sp),
                     onPressed: () {
                       final text = _logs.join('\n');
                       Clipboard.setData(ClipboardData(text: text));
@@ -762,15 +744,12 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
                       );
                     },
                     tooltip: 'Copy logs',
-                    constraints: const BoxConstraints(),
                   ),
-                  SizedBox(width: AppConstants.spacingSmall.w),
                   IconButton(
-                    icon:
-                        Icon(Icons.clear, size: AppConstants.iconSizeSmall.sp),
+                    icon: Icon(Icons.clear_rounded,
+                        size: AppConstants.iconSizeSmall.sp),
                     onPressed: _clearLogs,
                     tooltip: 'Clear logs',
-                    constraints: const BoxConstraints(),
                   ),
                 ],
               ),
@@ -781,10 +760,9 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
             height: 200.h,
             decoration: BoxDecoration(
               color: appColors.logSurface,
-              borderRadius:
-                  BorderRadius.circular(AppConstants.borderRadiusMedium.r),
+              borderRadius: BorderRadius.circular(14.r),
               border: Border.all(
-                color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.6),
                 width: 1,
               ),
             ),
@@ -793,7 +771,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
               child: _logs.isEmpty
                   ? Center(
                       child: Text(
-                        'No logs yet. Start testing to see operations.',
+                        'No logs yet.',
                         style: TextStyle(
                           color: appColors.textSecondary,
                           fontSize: AppConstants.textSizeSmall.sp,

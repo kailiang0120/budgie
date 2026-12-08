@@ -2,16 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/infrastructure/services/settings_service.dart';
+import '../../di/injection_container.dart' as di;
 import '../../domain/entities/financial_goal.dart';
-import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
 import 'app_progress_bar.dart';
 import 'custom_card.dart';
+import 'status_badge.dart';
 
-/// A reusable card widget for displaying financial goals.
+/// Clean fintech card displaying an active financial goal and progress.
 class GoalCard extends StatelessWidget {
   final FinancialGoal goal;
+  final String? currency;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -21,6 +24,7 @@ class GoalCard extends StatelessWidget {
   const GoalCard({
     super.key,
     required this.goal,
+    this.currency,
     this.onTap,
     this.onEdit,
     this.onDelete,
@@ -28,14 +32,24 @@ class GoalCard extends StatelessWidget {
     this.showActions = true,
   });
 
+  String _resolveCurrency() {
+    if (currency != null && currency!.isNotEmpty) return currency!;
+    if (di.sl.isRegistered<SettingsService>()) {
+      return di.sl<SettingsService>().currency;
+    }
+    return 'MYR';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final appColors = context.appColors;
+    final activeCurrency = _resolveCurrency();
     final formattedTarget =
-        CurrencyFormatter.formatAmount(goal.targetAmount, 'MYR');
+        CurrencyFormatter.formatAmount(goal.targetAmount, activeCurrency);
     final formattedCurrent =
-        CurrencyFormatter.formatAmount(goal.currentAmount, 'MYR');
+        CurrencyFormatter.formatAmount(goal.currentAmount, activeCurrency);
     final deadlineFormatted = DateFormat('MMM yyyy').format(goal.deadline);
 
     Color statusColor = goal.icon.color;
@@ -46,8 +60,8 @@ class GoalCard extends StatelessWidget {
     }
 
     return CustomCard(
-      elevation: AppConstants.elevationSmall,
       margin: EdgeInsets.zero,
+      padding: EdgeInsets.all(16.w),
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,138 +69,171 @@ class GoalCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: AppConstants.containerPaddingSmall,
+                width: 40.r,
+                height: 40.r,
                 decoration: BoxDecoration(
-                  color: goal.icon.color
-                      .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.borderRadiusSmall.r),
+                  color: goal.icon.color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: Icon(
                   goal.icon.icon,
                   color: goal.icon.color,
-                  size: AppConstants.iconSizeMedium.sp,
+                  size: 20.sp,
                 ),
               ),
-              SizedBox(width: AppConstants.spacingMedium.w),
+              SizedBox(width: 12.w),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       goal.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: AppConstants.textSizeLarge.sp,
-                        fontWeight: FontWeight.bold,
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15.5.sp,
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onSurface,
                       ),
                     ),
+                    SizedBox(height: 2.h),
                     Text(
-                      'Target by $deadlineFormatted',
+                      'Target · $deadlineFormatted'
+                      '${goal.daysRemaining > 0 ? ' · ${goal.daysRemaining}d left' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: AppConstants.textSizeSmall.sp,
-                        color: appColors.textSecondary,
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.sp,
+                        color: goal.isOverdue
+                            ? colorScheme.error
+                            : appColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Text(
-                '${goal.progressPercentage}%',
-                style: TextStyle(
-                  fontSize: AppConstants.textSizeLarge.sp,
-                  fontWeight: FontWeight.bold,
-                  color: statusColor,
-                ),
+              SizedBox(width: 8.w),
+              StatusBadge(
+                label: '${goal.progressPercentage}%',
+                color: statusColor,
+                compact: true,
               ),
             ],
           ),
-          SizedBox(height: AppConstants.spacingLarge.h),
+          SizedBox(height: 14.h),
           AppProgressBar(
             value: goal.progress,
             color: statusColor,
             height: 6.0,
           ),
-          SizedBox(height: AppConstants.spacingMedium.h),
+          SizedBox(height: 10.h),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 formattedCurrent,
                 style: TextStyle(
-                  fontSize: AppConstants.textSizeMedium.sp,
-                  fontWeight: FontWeight.w500,
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppTheme.tabularFigures,
+                  color: colorScheme.onSurface,
                 ),
               ),
               Text(
-                formattedTarget,
+                'of $formattedTarget',
                 style: TextStyle(
-                  fontSize: AppConstants.textSizeMedium.sp,
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12.5.sp,
+                  fontFeatures: AppTheme.tabularFigures,
                   color: appColors.textSecondary,
                 ),
               ),
             ],
           ),
-          if (goal.daysRemaining > 0) ...[
-            SizedBox(height: AppConstants.spacingSmall.h),
-            Text(
-              '${goal.daysRemaining} days remaining',
-              style: TextStyle(
-                fontSize: AppConstants.textSizeSmall.sp,
-                color:
-                    goal.isOverdue ? colorScheme.error : appColors.textSecondary,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ],
-          if (showActions) ...[
-            SizedBox(height: AppConstants.spacingMedium.h),
+          if (showActions &&
+              (onEdit != null || onDelete != null || onComplete != null)) ...[
+            SizedBox(height: 10.h),
+            Divider(height: 1, color: appColors.borderSubtle),
+            SizedBox(height: 6.h),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (onEdit != null)
-                  IconButton(
-                    icon: Icon(
-                      Icons.edit,
-                      size: AppConstants.iconSizeSmall.sp,
-                      color: appColors.textSecondary,
-                    ),
-                    onPressed: onEdit,
-                    tooltip: 'Edit Goal',
-                    constraints: const BoxConstraints(),
-                    padding: AppConstants.containerPaddingSmall,
+                  _GoalActionButton(
+                    icon: Icons.edit_outlined,
+                    label: 'Edit',
+                    color: appColors.textSecondary,
+                    onTap: onEdit!,
                   ),
                 if (onDelete != null) ...[
-                  SizedBox(width: AppConstants.spacingSmall.w),
-                  IconButton(
-                    icon: Icon(
-                      Icons.delete,
-                      size: AppConstants.iconSizeSmall.sp,
-                      color: appColors.textSecondary,
-                    ),
-                    onPressed: onDelete,
-                    tooltip: 'Delete Goal',
-                    constraints: const BoxConstraints(),
-                    padding: AppConstants.containerPaddingSmall,
+                  SizedBox(width: 6.w),
+                  _GoalActionButton(
+                    icon: Icons.delete_outline_rounded,
+                    label: 'Delete',
+                    color: colorScheme.error,
+                    onTap: onDelete!,
                   ),
                 ],
                 if (onComplete != null) ...[
-                  SizedBox(width: AppConstants.spacingSmall.w),
-                  IconButton(
-                    icon: Icon(
-                      Icons.check_circle,
-                      size: AppConstants.iconSizeSmall.sp,
-                      color: appColors.success,
-                    ),
-                    onPressed: onComplete,
-                    tooltip: 'Mark as Complete',
-                    constraints: const BoxConstraints(),
-                    padding: AppConstants.containerPaddingSmall,
+                  SizedBox(width: 6.w),
+                  _GoalActionButton(
+                    icon: Icons.check_circle_outline_rounded,
+                    label: 'Complete',
+                    color: appColors.success,
+                    onTap: onComplete!,
                   ),
                 ],
               ],
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _GoalActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _GoalActionButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8.r),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 6.h),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15.sp, color: color),
+              SizedBox(width: 4.w),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12.sp,
+                  fontWeight: FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

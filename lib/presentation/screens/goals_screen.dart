@@ -55,6 +55,13 @@ class _GoalsScreenState extends State<GoalsScreen>
     super.dispose();
   }
 
+  String _activeCurrency() {
+    if (di.sl.isRegistered<SettingsService>()) {
+      return di.sl<SettingsService>().currency;
+    }
+    return 'MYR';
+  }
+
   Future<void> _loadGoalsData() async {
     setState(() {
       _loading = true;
@@ -75,15 +82,13 @@ class _GoalsScreenState extends State<GoalsScreen>
 
   void _showAddGoalDialog() async {
     final canAddMore = await _goalsViewModel.canAddMoreGoals();
-
     if (!mounted) return;
 
     if (!canAddMore) {
       DialogUtils.showInfoDialog(
         context,
         title: 'Goal Limit Reached',
-        message:
-            'You can only have $_maxActiveGoals active goals at a time. Please complete or delete an existing goal before adding a new one.',
+        message: 'Max $_maxActiveGoals active goals. Complete or remove one first.',
       );
       return;
     }
@@ -115,9 +120,8 @@ class _GoalsScreenState extends State<GoalsScreen>
             body: SafeArea(
               child: isBusy
                   ? Center(
-                      child: CircularProgressIndicator(
-                        color: colorScheme.primary,
-                      ),
+                      child:
+                          CircularProgressIndicator(color: colorScheme.primary),
                     )
                   : TabBarView(
                       controller: _tabController,
@@ -136,7 +140,7 @@ class _GoalsScreenState extends State<GoalsScreen>
                     enableFeedback: true,
                     reactToRouteChange: true,
                     child: Icon(
-                      Icons.flag_rounded,
+                      Icons.add_rounded,
                       color: colorScheme.onPrimary,
                     ),
                   )
@@ -145,9 +149,7 @@ class _GoalsScreenState extends State<GoalsScreen>
                 canShowFab ? FloatingActionButtonLocation.centerDocked : null,
             bottomNavigationBar: BottomNavBar(
               currentIndex: 2,
-              onTap: (idx) {
-                // Navigation handled in BottomNavBar
-              },
+              onTap: (idx) {},
             ),
           );
         },
@@ -161,20 +163,12 @@ class _GoalsScreenState extends State<GoalsScreen>
     final appColors = context.appColors;
 
     return AppBar(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
+      backgroundColor: theme.scaffoldBackgroundColor,
       automaticallyImplyLeading: false,
-      title: Text(
-        AppConstants.goalsTitle,
-        style: TextStyle(
-          color: theme.textTheme.titleLarge?.color,
-          fontSize: AppConstants.textSizeXXLarge.sp,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+      title: const Text(AppConstants.goalsTitle),
       centerTitle: true,
       bottom: PreferredSize(
-        preferredSize: Size.fromHeight(AppConstants.componentHeightStandard.h),
+        preferredSize: Size.fromHeight(44.h),
         child: Column(
           children: [
             TabBar(
@@ -182,23 +176,23 @@ class _GoalsScreenState extends State<GoalsScreen>
               labelColor: colorScheme.primary,
               unselectedLabelColor: appColors.textSecondary,
               indicatorColor: colorScheme.primary,
+              indicatorWeight: 2.5,
               labelStyle: TextStyle(
-                fontSize: AppConstants.textSizeMedium.sp,
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 14.sp,
                 fontWeight: FontWeight.w600,
               ),
               unselectedLabelStyle: TextStyle(
-                fontSize: AppConstants.textSizeMedium.sp,
-                fontWeight: FontWeight.normal,
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w500,
               ),
               tabs: const [
                 Tab(text: 'Active Goals'),
                 Tab(text: 'History'),
               ],
             ),
-            Container(
-              color: theme.dividerColor,
-              height: 0.5.h,
-            ),
+            Divider(height: 1, color: appColors.borderSubtle),
           ],
         ),
       ),
@@ -215,27 +209,23 @@ class _GoalsScreenState extends State<GoalsScreen>
       return _buildEmptyGoalsState();
     }
 
-    final currency = di.sl<SettingsService>().currency;
+    final currency = _activeCurrency();
     final availableSavings = goalsViewModel.availableSavings;
     final canAllocate = availableSavings > 0 && activeGoals.isNotEmpty;
     final summary = canAllocate
-        ? 'You have ${CurrencyFormatter.formatAmount(availableSavings, currency)} ready to allocate.'
-        : 'No surplus savings awaiting allocation. Keep tracking your budget to free up funds.';
+        ? '${CurrencyFormatter.formatAmount(availableSavings, currency)} ready to allocate'
+        : 'No surplus savings yet';
     final recommendation = goalsViewModel.goalRecommendations.isNotEmpty
         ? goalsViewModel.goalRecommendations.first
         : null;
 
     return RefreshIndicator(
-      onRefresh: () async {
-        await goalsViewModel.init(force: true);
-      },
+      onRefresh: () async => goalsViewModel.init(force: true),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: AppConstants.screenPaddingHorizontal.add(
-              EdgeInsets.only(top: AppConstants.spacingLarge.h),
-            ),
+            padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 0),
             sliver: SliverToBoxAdapter(
               child: GoalSnapshotCard(
                 activeGoals: activeGoals.length,
@@ -247,57 +237,43 @@ class _GoalsScreenState extends State<GoalsScreen>
                 canAllocate: canAllocate,
                 isAllocating: goalsViewModel.isFundingGoals,
                 onAllocate: () => _handleAllocateSavings(goalsViewModel),
-                onManage: _showAddGoalDialog,
-                manageLabel: goalsViewModel.goals.length < _maxActiveGoals
-                    ? 'Add Goal'
-                    : 'Manage Goals',
-                manageIcon: goalsViewModel.goals.length < _maxActiveGoals
-                    ? Icons.add_circle
-                    : Icons.flag_circle,
+                onManage: canAllocate
+                    ? () => _showCustomFundingDialog(context, goalsViewModel)
+                    : _showAddGoalDialog,
+                manageLabel: canAllocate
+                    ? 'Custom'
+                    : (goalsViewModel.goals.length < _maxActiveGoals
+                        ? 'Add Goal'
+                        : 'Manage'),
+                manageIcon: canAllocate
+                    ? Icons.tune_rounded
+                    : (goalsViewModel.goals.length < _maxActiveGoals
+                        ? Icons.add_circle_outline_rounded
+                        : Icons.flag_circle_outlined),
               ),
             ),
           ),
           SliverPadding(
-            padding: AppConstants.screenPaddingHorizontal.add(
-              EdgeInsets.only(top: AppConstants.spacingLarge.h),
-            ),
+            padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
             sliver: SliverToBoxAdapter(
-              child: _buildStatisticsSection(context, goalsViewModel),
+              child: _buildStatisticsSection(context, goalsViewModel, currency),
             ),
           ),
-          if (goalsViewModel.hasSavingsToAllocate)
-            SliverPadding(
-              padding: AppConstants.screenPaddingHorizontal.add(
-                EdgeInsets.only(top: AppConstants.spacingLarge.h),
-              ),
-              sliver: SliverToBoxAdapter(
-                child: _buildFundingSection(context, goalsViewModel),
-              ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 0),
+            sliver: SliverToBoxAdapter(
+              child: _buildFinancialGoalsList(context, goalsViewModel, currency),
             ),
+          ),
           if (goalsViewModel.goalRecommendations.isNotEmpty)
             SliverPadding(
-              padding: AppConstants.screenPaddingHorizontal.add(
-                EdgeInsets.only(top: AppConstants.spacingLarge.h),
-              ),
+              padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 0),
               sliver: SliverToBoxAdapter(
-                child: _buildRecommendationsSection(context, goalsViewModel),
-              ),
-            ),
-          SliverPadding(
-            padding: AppConstants.screenPaddingHorizontal.add(
-              EdgeInsets.only(top: AppConstants.spacingLarge.h),
-            ),
-            sliver: SliverToBoxAdapter(
-              child: _buildFinancialGoalsList(context, goalsViewModel),
-            ),
-          ),
-          if (goalsViewModel.goals.length < _maxActiveGoals)
-            SliverPadding(
-              padding: AppConstants.screenPaddingHorizontal.add(
-                EdgeInsets.only(top: AppConstants.spacingLarge.h),
-              ),
-              sliver: SliverToBoxAdapter(
-                child: _buildAddGoalSection(),
+                child: _buildRecommendationsSection(
+                  context,
+                  goalsViewModel,
+                  currency,
+                ),
               ),
             ),
           SliverToBoxAdapter(
@@ -311,16 +287,16 @@ class _GoalsScreenState extends State<GoalsScreen>
   Widget _buildEmptyGoalsState() {
     return EmptyStateWidget(
       icon: Icons.savings_rounded,
-      title: 'No Financial Goals Yet',
-      subtitle:
-          'Create your first goal to start saving towards your dreams and aspirations.',
-      actionLabel: 'Create Your First Goal',
+      title: 'No Goals Yet',
+      subtitle: 'Start saving toward a goal.',
+      actionLabel: 'Add Goal',
       actionIcon: Icons.add_rounded,
       onAction: _showAddGoalDialog,
     );
   }
 
   Widget _buildHistoryTab(GoalsViewModel goalsViewModel) {
+    final currency = _activeCurrency();
     if (goalsViewModel.isHistoryLoading && goalsViewModel.goalHistory.isEmpty) {
       return Center(
         child: CircularProgressIndicator(
@@ -332,30 +308,28 @@ class _GoalsScreenState extends State<GoalsScreen>
     if (goalsViewModel.goalHistory.isEmpty) {
       return const EmptyStateWidget(
         icon: Icons.history_rounded,
-        title: 'No Completed Goals Yet',
-        subtitle:
-            'Your completed goals will appear here as a record of your achievements.',
+        title: 'No Completed Goals',
+        subtitle: 'Completed goals appear here.',
       );
     }
 
     return RefreshIndicator(
-      onRefresh: () async {
-        await goalsViewModel.loadGoalHistory();
-      },
+      onRefresh: () async => goalsViewModel.loadGoalHistory(),
       child: ListView.builder(
-        padding: EdgeInsets.only(
-          left: AppConstants.spacingLarge.w,
-          right: AppConstants.spacingLarge.w,
-          top: AppConstants.spacingLarge.h,
-          bottom: AppConstants.bottomPaddingWithNavBar.h,
+        padding: EdgeInsets.fromLTRB(
+          16.w,
+          14.h,
+          16.w,
+          AppConstants.bottomPaddingWithNavBar.h,
         ),
         itemCount: goalsViewModel.goalHistory.length,
         itemBuilder: (context, index) {
           final history = goalsViewModel.goalHistory[index];
           return Padding(
-            padding: AppConstants.cardMarginStandard,
+            padding: EdgeInsets.only(bottom: 12.h),
             child: GoalHistoryCard(
               history: history,
+              currency: currency,
               onTap: () {
                 DialogUtils.showInfoDialog(
                   context,
@@ -372,8 +346,9 @@ class _GoalsScreenState extends State<GoalsScreen>
   }
 
   Widget _buildStatisticsSection(
-      BuildContext context, GoalsViewModel goalsViewModel) {
-    final colorScheme = Theme.of(context).colorScheme;
+      BuildContext context, GoalsViewModel goalsViewModel, String currency) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final appColors = context.appColors;
     final totalTargetAmount =
         goalsViewModel.goals.fold(0.0, (sum, goal) => sum + goal.targetAmount);
@@ -382,116 +357,86 @@ class _GoalsScreenState extends State<GoalsScreen>
     final overallProgress =
         totalTargetAmount > 0 ? (totalCurrentAmount / totalTargetAmount) : 0.0;
 
-    return Padding(
-      padding: AppConstants.screenPaddingHorizontal,
+    return CustomCard(
+      margin: EdgeInsets.zero,
+      padding: EdgeInsets.all(16.w),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CustomCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Goals Overview',
-                      style: TextStyle(
-                        fontSize: AppConstants.textSizeXLarge.sp,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    StatusBadge(
-                      label:
-                          '${goalsViewModel.goals.length}/$_maxActiveGoals Goals',
-                      color: colorScheme.primary,
-                    ),
-                  ],
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                AppProgressBar(
-                  value: overallProgress.clamp(0.0, 1.0),
-                  borderRadius: AppConstants.borderRadiusLarge,
-                  gradient: LinearGradient(
-                    colors: [
-                      colorScheme.primary,
-                      colorScheme.primary.withValues(alpha: 0.8),
-                    ],
-                  ),
-                ),
-                SizedBox(height: AppConstants.spacingMedium.h),
-                Text(
-                  '${(overallProgress * 100).round()}% Complete',
-                  style: TextStyle(
-                    fontSize: AppConstants.textSizeSmall.sp,
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: AppConstants.spacingSmall.h),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: _buildStatCard(
-                  context,
-                  'Saved',
-                  CurrencyFormatter.formatAmount(totalCurrentAmount, 'MYR'),
-                  Icons.savings_rounded,
-                  appColors.success,
+              Text(
+                'Goals Overview',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 15.5.sp,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
                 ),
               ),
-              SizedBox(width: AppConstants.spacingSmall.w),
-              Expanded(
-                child: _buildStatCard(
-                  context,
-                  'Target',
-                  CurrencyFormatter.formatAmount(totalTargetAmount, 'MYR'),
-                  Icons.flag_rounded,
-                  appColors.warning,
-                ),
+              StatusBadge(
+                label: '${goalsViewModel.goals.length}/$_maxActiveGoals Goals',
+                color: colorScheme.primary,
+                compact: true,
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCard(BuildContext context, String title, String value,
-      IconData icon, Color color) {
-    return CustomCard(
-      padding: AppConstants.containerPaddingMedium,
-      child: Column(
-        children: [
-          Icon(
-            icon,
-            size: AppConstants.iconSizeLarge.sp,
-            color: color,
+          SizedBox(height: 12.h),
+          AppProgressBar(
+            value: overallProgress.clamp(0.0, 1.0),
+            color: colorScheme.primary,
+            height: 6.5,
           ),
-          SizedBox(height: AppConstants.spacingSmall.h),
+          SizedBox(height: 8.h),
           Text(
-            title,
+            '${(overallProgress * 100).round()}% Complete',
             style: TextStyle(
-              fontSize: AppConstants.textSizeSmall.sp,
-              color: context.appColors.textSecondary,
-              fontWeight: FontWeight.w500,
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 12.sp,
+              fontFeatures: AppTheme.tabularFigures,
+              color: colorScheme.primary,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          SizedBox(height: AppConstants.spacingXSmall.h),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: AppConstants.textSizeSmall.sp,
-                fontWeight: FontWeight.bold,
-                color: color,
+          SizedBox(height: 12.h),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.35 : 0.5,
               ),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildStatItem(
+                    label: 'Saved',
+                    value: CurrencyFormatter.formatAmount(
+                        totalCurrentAmount, currency),
+                    valueColor: appColors.success,
+                    labelColor: appColors.textSecondary,
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 26.h,
+                  color: appColors.borderSubtle,
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(left: 12.w),
+                    child: _buildStatItem(
+                      label: 'Target',
+                      value: CurrencyFormatter.formatAmount(
+                          totalTargetAmount, currency),
+                      valueColor: colorScheme.onSurface,
+                      labelColor: appColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -499,67 +444,111 @@ class _GoalsScreenState extends State<GoalsScreen>
     );
   }
 
-  Widget _buildFundingSection(
-      BuildContext context, GoalsViewModel goalsViewModel) {
+  Widget _buildStatItem({
+    required String label,
+    required String value,
+    required Color valueColor,
+    required Color labelColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 11.sp,
+            color: labelColor,
+          ),
+        ),
+        SizedBox(height: 2.h),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 14.sp,
+              fontWeight: FontWeight.w700,
+              fontFeatures: AppTheme.tabularFigures,
+              color: valueColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRecommendationsSection(
+      BuildContext context, GoalsViewModel goalsViewModel, String currency) {
+    final recommendations = goalsViewModel.goalRecommendations;
+    if (recommendations.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final colorScheme = Theme.of(context).colorScheme;
     final appColors = context.appColors;
 
-    return Padding(
-      padding: AppConstants.screenPaddingHorizontal,
-      child: CustomCard(
-        padding: EdgeInsets.zero,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius:
-                BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-            gradient: LinearGradient(
-              colors: [
-                appColors.success
-                    .withValues(alpha: AppConstants.opacityOverlay),
-                appColors.success.withValues(alpha: 0.05),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: 2.w, bottom: 10.h),
+          child: Text(
+            'Suggested Goals',
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 15.5.sp,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurface,
             ),
           ),
-          child: Padding(
-            padding: AppConstants.containerPaddingLarge,
+        ),
+        ...recommendations.map((recommendation) {
+          final months = (recommendation.suggestedDuration.inDays / 30).round();
+          return CustomCard(
+            margin: EdgeInsets.only(bottom: 12.h),
+            padding: EdgeInsets.all(16.w),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      padding: AppConstants.containerPaddingMedium,
+                      width: 40.r,
+                      height: 40.r,
                       decoration: BoxDecoration(
-                        color: appColors.success.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
+                        color: recommendation.icon.color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12.r),
                       ),
                       child: Icon(
-                        Icons.account_balance_wallet_rounded,
-                        color: appColors.success,
-                        size: AppConstants.iconSizeLarge.sp,
+                        recommendation.icon.icon,
+                        color: recommendation.icon.color,
+                        size: 20.sp,
                       ),
                     ),
-                    SizedBox(width: AppConstants.spacingMedium.w),
+                    SizedBox(width: 12.w),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Savings Available',
+                            recommendation.title,
                             style: TextStyle(
-                              fontSize: AppConstants.textSizeLarge.sp,
-                              fontWeight: FontWeight.bold,
-                              color: appColors.success,
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurface,
                             ),
                           ),
+                          SizedBox(height: 2.h),
                           Text(
-                            CurrencyFormatter.formatAmount(
-                                goalsViewModel.availableSavings, 'MYR'),
+                            recommendation.description,
                             style: TextStyle(
-                              fontSize: AppConstants.textSizeXLarge.sp,
-                              fontWeight: FontWeight.bold,
-                              color: appColors.success,
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 12.5.sp,
+                              color: appColors.textSecondary,
                             ),
                           ),
                         ],
@@ -567,177 +556,58 @@ class _GoalsScreenState extends State<GoalsScreen>
                     ),
                   ],
                 ),
-                SizedBox(height: AppConstants.spacingLarge.h),
-                Text(
-                  'Fund your goals with last month\'s savings automatically allocated based on priority.',
-                  style: TextStyle(
-                    fontSize: AppConstants.textSizeMedium.sp,
-                    color: appColors.textSecondary,
-                    height: 1.4,
-                  ),
+                SizedBox(height: 12.h),
+                Wrap(
+                  spacing: 8.w,
+                  runSpacing: 6.h,
+                  children: [
+                    StatusBadge(
+                      label:
+                          'Target: ${CurrencyFormatter.formatAmount(recommendation.suggestedAmount, currency)}',
+                      color: colorScheme.primary,
+                      compact: true,
+                    ),
+                    StatusBadge(
+                      label: months <= 1 ? '1 month' : '$months months',
+                      color: appColors.textSecondary,
+                      backgroundColor: colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.6),
+                      borderColor: appColors.borderSubtle,
+                      compact: true,
+                    ),
+                  ],
                 ),
-                SizedBox(height: AppConstants.spacingLarge.h),
-                SizedBox(
-                  width: double.infinity,
-                  child: SubmitButton(
-                    text: 'Fund Goals',
-                    loadingText: 'Allocating Savings...',
-                    isLoading: goalsViewModel.isFundingGoals,
-                    icon: Icons.trending_up_rounded,
-                    color: appColors.success,
-                    foregroundColor: appColors.onSuccess,
-                    borderRadius: AppConstants.borderRadiusLarge,
-                    height: AppConstants.componentHeightLarge,
-                    onPressed: () =>
-                        _showCustomFundingDialog(context, goalsViewModel),
-                  ),
+                SizedBox(height: 14.h),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SubmitButton.outlined(
+                        text: 'Why?',
+                        height: 42,
+                        onPressed: () => _showRecommendationDetails(
+                          context,
+                          recommendation,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 8.w),
+                    Expanded(
+                      flex: 2,
+                      child: SubmitButton(
+                        text: 'Apply',
+                        isLoading: false,
+                        height: 42,
+                        onPressed: () =>
+                            _applyRecommendationTemplate(recommendation),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRecommendationsSection(
-      BuildContext context, GoalsViewModel goalsViewModel) {
-    final recommendations = goalsViewModel.goalRecommendations;
-    if (recommendations.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    final currency = di.sl<SettingsService>().currency;
-    final appColors = context.appColors;
-
-    return Padding(
-      padding: AppConstants.screenPaddingHorizontal,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Recommended For You',
-            style: TextStyle(
-              fontSize: AppConstants.textSizeXLarge.sp,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: AppConstants.spacingMedium.h),
-          ...recommendations.map((recommendation) {
-            final deadline =
-                DateTime.now().add(recommendation.suggestedDuration);
-            final months =
-                (recommendation.suggestedDuration.inDays / 30).round();
-            return CustomCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: AppConstants.containerPaddingMedium,
-                        decoration: BoxDecoration(
-                          color: recommendation.icon.color
-                              .withValues(alpha: AppConstants.opacityOverlay),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          recommendation.icon.icon,
-                          color: recommendation.icon.color,
-                          size: AppConstants.iconSizeLarge.sp,
-                        ),
-                      ),
-                      SizedBox(width: AppConstants.spacingMedium.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              recommendation.title,
-                              style: TextStyle(
-                                fontSize: AppConstants.textSizeLarge.sp,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            SizedBox(height: AppConstants.spacingXSmall.h),
-                            Text(
-                              recommendation.description,
-                              style: TextStyle(
-                                fontSize: AppConstants.textSizeSmall.sp,
-                                color: appColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AppConstants.spacingMedium.h),
-                  Wrap(
-                    spacing: AppConstants.spacingSmall.w,
-                    runSpacing: AppConstants.spacingSmall.h,
-                    children: [
-                      Chip(
-                        label: Text(
-                          'Target: ${CurrencyFormatter.formatAmount(recommendation.suggestedAmount, currency)}',
-                          style: TextStyle(
-                            fontSize: AppConstants.textSizeXSmall.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Chip(
-                        label: Text(
-                          'Timeline: ${months <= 1 ? '1 month' : '$months months'}',
-                          style: TextStyle(
-                            fontSize: AppConstants.textSizeXSmall.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Chip(
-                        label: Text(
-                          'Suggested deadline: ${DateFormat('MMM yyyy').format(deadline)}',
-                          style: TextStyle(
-                            fontSize: AppConstants.textSizeXSmall.sp,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AppConstants.spacingMedium.h),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SubmitButton.outlined(
-                          text: 'Why this suggestion?',
-                          height: AppConstants.componentHeightStandard,
-                          borderRadius: AppConstants.borderRadiusMedium,
-                          onPressed: () => _showRecommendationDetails(
-                            context,
-                            recommendation,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: AppConstants.spacingSmall.w),
-                      Expanded(
-                        child: SubmitButton(
-                          text: 'Use Template',
-                          isLoading: false,
-                          height: AppConstants.componentHeightStandard,
-                          borderRadius: AppConstants.borderRadiusMedium,
-                          onPressed: () =>
-                              _applyRecommendationTemplate(recommendation),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
+          );
+        }),
+      ],
     );
   }
 
@@ -763,9 +633,7 @@ class _GoalsScreenState extends State<GoalsScreen>
       initialIcon: recommendation.icon,
       onSave: (goal) async {
         final success = await _goalsViewModel.saveGoal(goal);
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
         if (success) {
           SnackbarUtils.showInfo(
             context,
@@ -784,83 +652,74 @@ class _GoalsScreenState extends State<GoalsScreen>
   }
 
   Widget _buildFinancialGoalsList(
-      BuildContext context, GoalsViewModel goalsViewModel) {
-    return Padding(
-      padding: AppConstants.screenPaddingHorizontal,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Your Goals',
-            style: TextStyle(
-              fontSize: AppConstants.textSizeXLarge.sp,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: AppConstants.spacingMedium.h),
-          ...goalsViewModel.goals.map((goal) {
-            return Padding(
-              padding: AppConstants.cardMarginStandard,
-              child: GoalCard(
-                goal: goal,
-                onTap: () => _showGoalDetails(context, goal),
-                onEdit: () => _showEditGoalDialog(goal),
-                onDelete: () => _showDeleteConfirmation(goal),
-                onComplete: () => _showCompleteConfirmation(goal),
+      BuildContext context, GoalsViewModel goalsViewModel, String currency) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: 2.w, bottom: 10.h),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Your Goals',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 15.5.sp,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
               ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAddGoalSection() {
-    return Padding(
-      padding: AppConstants.screenPaddingHorizontal,
-      child: Column(
-        children: [
-          SizedBox(height: AppConstants.spacingMedium.h),
-          SubmitButton(
-            text: 'Add New Goal',
-            isLoading: false,
-            icon: Icons.add_circle,
-            color: Theme.of(context).colorScheme.primary,
-            height: 50,
-            onPressed: _showAddGoalDialog,
+              if (goalsViewModel.goals.length < _maxActiveGoals)
+                TextButton.icon(
+                  onPressed: _showAddGoalDialog,
+                  icon: Icon(Icons.add_rounded, size: 17.sp),
+                  label: const Text('Add Goal'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+            ],
           ),
-          SizedBox(height: AppConstants.spacingXXLarge.h),
-        ],
-      ),
+        ),
+        ...goalsViewModel.goals.map((goal) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: 12.h),
+            child: GoalCard(
+              goal: goal,
+              currency: currency,
+              onTap: () => _showGoalDetails(context, goal, currency),
+              onEdit: () => _showEditGoalDialog(goal),
+              onDelete: () => _showDeleteConfirmation(goal),
+              onComplete: () => _showCompleteConfirmation(goal),
+            ),
+          );
+        }),
+      ],
     );
   }
 
   Future<void> _handleAllocateSavings(GoalsViewModel goalsVM) async {
-    if (!mounted || goalsVM.isFundingGoals) {
-      return;
-    }
+    if (!mounted || goalsVM.isFundingGoals) return;
 
     if (goalsVM.availableSavings <= 0) {
       DialogUtils.showInfoDialog(
         context,
         title: 'No Savings Available',
-        message:
-            'There are no surplus savings to allocate right now. Try refreshing after tracking new expenses or closing the month.',
+        message: 'No surplus savings to allocate yet.',
       );
       return;
     }
 
     final distribution = await goalsVM.previewFundingDistribution();
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
 
     if (distribution.isEmpty) {
       DialogUtils.showInfoDialog(
         context,
         title: 'Allocation Not Required',
-        message:
-            'Great news! Your active goals are already fully funded with the current savings.',
+        message: 'All active goals are already funded.',
       );
       return;
     }
@@ -872,9 +731,7 @@ class _GoalsScreenState extends State<GoalsScreen>
       goals: goalsVM.goals,
       onConfirm: () async {
         final success = await goalsVM.allocateSavingsToGoals();
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
 
         if (success) {
           SnackbarUtils.showInfo(
@@ -897,174 +754,188 @@ class _GoalsScreenState extends State<GoalsScreen>
 
   void _showCustomFundingDialog(
       BuildContext context, GoalsViewModel goalsViewModel) {
-    final TextEditingController amountController = TextEditingController();
+    final amountController = TextEditingController();
     final double maxAmount = goalsViewModel.availableSavings;
+    final currency = _activeCurrency();
     final appColors = context.appColors;
+    String? errorText;
 
     showDialog(
       context: context,
-      builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-        ),
-        child: Padding(
-          padding: AppConstants.containerPaddingLarge,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.account_balance_wallet_rounded,
-                    color: appColors.success,
-                    size: AppConstants.iconSizeLarge.sp,
-                  ),
-                  SizedBox(width: AppConstants.spacingMedium.w),
-                  Expanded(
-                    child: Text(
-                      'Fund Your Goals',
-                      style: TextStyle(
-                        fontSize: AppConstants.textSizeXLarge.sp,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: AppConstants.spacingXLarge.h),
-              Container(
-                padding: AppConstants.containerPaddingMedium,
-                decoration: BoxDecoration(
-                  color: appColors.success
-                      .withValues(alpha: AppConstants.opacityOverlay),
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20.r),
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(20.w),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      'Available:',
-                      style: TextStyle(
-                        fontSize: AppConstants.textSizeMedium.sp,
-                        fontWeight: FontWeight.w500,
+                    Container(
+                      width: 38.r,
+                      height: 38.r,
+                      decoration: BoxDecoration(
+                        color: appColors.success.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(11.r),
+                      ),
+                      child: Icon(
+                        Icons.account_balance_wallet_rounded,
+                        color: appColors.success,
+                        size: 20.sp,
                       ),
                     ),
-                    Text(
-                      CurrencyFormatter.formatAmount(maxAmount, 'MYR'),
-                      style: TextStyle(
-                        fontSize: AppConstants.textSizeLarge.sp,
-                        fontWeight: FontWeight.bold,
-                        color: appColors.success,
+                    SizedBox(width: 12.w),
+                    Expanded(
+                      child: Text(
+                        'Fund Your Goals',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 17.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              SizedBox(height: AppConstants.spacingLarge.h),
-              CustomTextField.currency(
-                controller: amountController,
-                labelText: 'Amount to Allocate',
-                hintText: 'Enter amount to distribute to goals',
-                currencySymbol: 'MYR',
-                isRequired: true,
-              ),
-              SizedBox(height: AppConstants.spacingMedium.h),
-              Row(
-                children: [
-                  _buildQuickAmountButton(
-                      amountController, maxAmount * 0.25, '25%'),
-                  SizedBox(width: AppConstants.spacingSmall.w),
-                  _buildQuickAmountButton(
-                      amountController, maxAmount * 0.5, '50%'),
-                  SizedBox(width: AppConstants.spacingSmall.w),
-                  _buildQuickAmountButton(
-                      amountController, maxAmount * 0.75, '75%'),
-                  SizedBox(width: AppConstants.spacingSmall.w),
-                  _buildQuickAmountButton(amountController, maxAmount, 'All'),
-                ],
-              ),
-              SizedBox(height: AppConstants.spacingLarge.h),
-              Text(
-                'Amount will be distributed among your goals based on their priority and urgency.',
-                style: TextStyle(
-                  fontSize: AppConstants.textSizeSmall.sp,
-                  color: appColors.textSecondary,
-                  fontStyle: FontStyle.italic,
+                SizedBox(height: 16.h),
+                Container(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                  decoration: BoxDecoration(
+                    color: appColors.success.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(
+                      color: appColors.success.withValues(alpha: 0.22),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Available',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        CurrencyFormatter.formatAmount(maxAmount, currency),
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: AppTheme.tabularFigures,
+                          color: appColors.success,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: AppConstants.spacingXLarge.h),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: Text(
-                        AppConstants.cancelButtonText,
-                        style:
-                            TextStyle(fontSize: AppConstants.textSizeMedium.sp),
+                SizedBox(height: 14.h),
+                CustomTextField.currency(
+                  controller: amountController,
+                  labelText: 'Amount to Allocate',
+                  hintText: 'Enter amount',
+                  errorText: errorText,
+                  currencySymbol: currency,
+                  isRequired: true,
+                  onChanged: (_) {
+                    if (errorText != null) {
+                      setDialogState(() => errorText = null);
+                    }
+                  },
+                ),
+                SizedBox(height: 10.h),
+                Row(
+                  children: [
+                    _buildQuickAmountButton(
+                        amountController, maxAmount * 0.25, '25%'),
+                    SizedBox(width: 6.w),
+                    _buildQuickAmountButton(
+                        amountController, maxAmount * 0.5, '50%'),
+                    SizedBox(width: 6.w),
+                    _buildQuickAmountButton(
+                        amountController, maxAmount * 0.75, '75%'),
+                    SizedBox(width: 6.w),
+                    _buildQuickAmountButton(
+                        amountController, maxAmount, 'All'),
+                  ],
+                ),
+                SizedBox(height: 18.h),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SubmitButton.outlined(
+                        text: AppConstants.cancelButtonText,
+                        height: 44,
+                        onPressed: () => Navigator.pop(dialogContext),
                       ),
                     ),
-                  ),
-                  SizedBox(width: AppConstants.spacingMedium.w),
-                  Expanded(
-                    flex: 2,
-                    child: SubmitButton(
-                      text: 'Preview Distribution',
-                      isLoading: false,
-                      color: appColors.success,
-                      foregroundColor: appColors.onSuccess,
-                      borderRadius: AppConstants.borderRadiusLarge,
-                      height: AppConstants.componentHeightStandard,
-                      onPressed: () {
-                        final amount = double.tryParse(amountController.text);
-                        if (amount != null &&
-                            amount > 0 &&
-                            amount <= maxAmount) {
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      flex: 2,
+                      child: SubmitButton(
+                        text: 'Preview',
+                        isLoading: false,
+                        color: appColors.success,
+                        foregroundColor: appColors.onSuccess,
+                        height: 44,
+                        onPressed: () {
+                          final amount = double.tryParse(amountController.text);
+                          if (amount == null || amount <= 0) {
+                            setDialogState(() =>
+                                errorText = 'Enter a positive amount');
+                            return;
+                          }
+                          if (amount > maxAmount) {
+                            setDialogState(() => errorText =
+                                'Exceeds available savings');
+                            return;
+                          }
                           Navigator.pop(dialogContext);
                           _allocateCustomAmount(
-                              context, goalsViewModel, amount);
-                        }
-                      },
+                              context, goalsViewModel, amount, currency);
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    );
+    ).whenComplete(amountController.dispose);
   }
 
   Widget _buildQuickAmountButton(
       TextEditingController controller, double amount, String label) {
     return Expanded(
       child: OutlinedButton(
-        onPressed: () {
-          controller.text = amount.toStringAsFixed(2);
-        },
+        onPressed: () => controller.text = amount.toStringAsFixed(2),
         style: OutlinedButton.styleFrom(
-          padding: EdgeInsets.symmetric(vertical: AppConstants.spacingSmall.h),
+          padding: EdgeInsets.symmetric(vertical: 8.h),
           shape: RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(AppConstants.borderRadiusMedium.r),
+            borderRadius: BorderRadius.circular(10.r),
           ),
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: AppConstants.textSizeSmall.sp),
+          style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w600),
         ),
       ),
     );
   }
 
   Future<void> _allocateCustomAmount(BuildContext context,
-      GoalsViewModel goalsViewModel, double amount) async {
+      GoalsViewModel goalsViewModel, double amount, String currency) async {
     final ctx = context;
-
     final distribution =
         await goalsViewModel.previewCustomFundingDistribution(amount);
 
@@ -1079,7 +950,6 @@ class _GoalsScreenState extends State<GoalsScreen>
       return;
     }
 
-    if (!mounted || !ctx.mounted) return;
     showFundingPreviewDialog(
       context: ctx,
       availableSavings: amount,
@@ -1089,19 +959,20 @@ class _GoalsScreenState extends State<GoalsScreen>
         final success =
             await goalsViewModel.allocateCustomSavingsToGoals(amount);
         if (!mounted || !ctx.mounted) return;
-        _showFundingResult(ctx, success, amount, goalsViewModel.errorMessage);
+        _showFundingResult(
+            ctx, success, amount, currency, goalsViewModel.errorMessage);
       },
     );
   }
 
-  void _showFundingResult(
-      BuildContext context, bool success, double amount, String? errorMessage) {
+  void _showFundingResult(BuildContext context, bool success, double amount,
+      String currency, String? errorMessage) {
     final ctx = context;
     if (!mounted || !ctx.mounted) return;
     if (success) {
       SnackbarUtils.showSuccess(
         ctx,
-        'Successfully allocated ${CurrencyFormatter.formatAmount(amount, 'MYR')} to your goals!',
+        'Successfully allocated ${CurrencyFormatter.formatAmount(amount, currency)} to your goals!',
       );
     } else {
       SnackbarUtils.showError(
@@ -1111,13 +982,14 @@ class _GoalsScreenState extends State<GoalsScreen>
     }
   }
 
-  void _showGoalDetails(BuildContext context, FinancialGoal goal) {
+  void _showGoalDetails(
+      BuildContext context, FinancialGoal goal, String currency) {
     DialogUtils.showInfoDialog(
       context,
       title: goal.title,
       message:
-          'Target: ${CurrencyFormatter.formatAmount(goal.targetAmount, 'MYR')}\n'
-          'Current: ${CurrencyFormatter.formatAmount(goal.currentAmount, 'MYR')}\n'
+          'Target: ${CurrencyFormatter.formatAmount(goal.targetAmount, currency)}\n'
+          'Current: ${CurrencyFormatter.formatAmount(goal.currentAmount, currency)}\n'
           'Progress: ${goal.progressPercentage}%\n'
           'Days remaining: ${goal.daysRemaining}',
     );
@@ -1137,8 +1009,7 @@ class _GoalsScreenState extends State<GoalsScreen>
     final confirmed = await DialogUtils.showDeleteConfirmation(
       context,
       title: 'Delete Goal',
-      content:
-          'Are you sure you want to delete "${goal.title}"? This action cannot be undone.',
+      content: 'Delete "${goal.title}"? This cannot be undone.',
     );
     if (confirmed && mounted) {
       await _goalsViewModel.deleteGoal(goal.id);
@@ -1149,8 +1020,7 @@ class _GoalsScreenState extends State<GoalsScreen>
     final confirmed = await DialogUtils.showConfirmationDialog(
       context,
       title: 'Complete Goal',
-      content:
-          'Mark "${goal.title}" as completed? It will be moved to your goal history.',
+      content: 'Mark "${goal.title}" complete and move to history?',
       confirmText: 'Complete',
       confirmColor: context.appColors.success,
       icon: Icons.check_circle_outline,

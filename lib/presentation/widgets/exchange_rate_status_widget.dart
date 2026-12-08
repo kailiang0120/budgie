@@ -1,14 +1,13 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../data/infrastructure/services/currency_conversion_service.dart';
 import '../../di/injection_container.dart' as di;
-import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 import '../utils/snackbar_utils.dart';
 
-/// Widget to display exchange rate status and allow manual refresh.
+/// Compact status pill displaying BNM exchange rate freshness and refresh trigger when needed.
 class ExchangeRateStatusWidget extends StatefulWidget {
   const ExchangeRateStatusWidget({super.key});
 
@@ -138,60 +137,68 @@ class _ExchangeRateStatusWidgetState extends State<ExchangeRateStatusWidget> {
   @override
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor(context);
+    final showRefresh = _isStale || _lastUpdateTime == null;
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingMedium.w,
-        vertical: AppConstants.spacingSmall.h,
+        horizontal: 12.w,
+        vertical: 8.h,
       ),
       decoration: BoxDecoration(
-        color:
-            statusColor.withAlpha((255 * AppConstants.opacityOverlay).toInt()),
+        color: statusColor.withValues(alpha: 0.10),
         border: Border.all(
-          color: statusColor.withAlpha((255 * AppConstants.opacityLow).toInt()),
+          color: statusColor.withValues(alpha: 0.24),
           width: 1,
         ),
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusSmall.r),
+        borderRadius: BorderRadius.circular(12.r),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             _getStatusIcon(),
-            size: AppConstants.iconSizeSmall.sp,
+            size: 16.sp,
             color: statusColor,
           ),
-          SizedBox(width: AppConstants.spacingXSmall.w),
+          SizedBox(width: 8.w),
           Flexible(
             child: Text(
               _getStatusText(),
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
-                fontSize: AppConstants.textSizeSmall.sp,
+                fontSize: 12.5.sp,
                 color: statusColor,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
               ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (_isStale || _lastUpdateTime == null) ...[
-            SizedBox(width: AppConstants.spacingSmall.w),
-            GestureDetector(
-              onTap: _isLoading ? null : _refreshRates,
-              child: _isLoading
-                  ? SizedBox(
-                      width: AppConstants.iconSizeSmall.w,
-                      height: AppConstants.iconSizeSmall.h,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                      ),
-                    )
-                  : Icon(
-                      Icons.refresh,
-                      size: AppConstants.iconSizeSmall.sp,
-                      color: statusColor,
-                    ),
+          if (showRefresh) ...[
+            SizedBox(width: 8.w),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: _isLoading ? null : _refreshRates,
+                borderRadius: BorderRadius.circular(8.r),
+                child: Padding(
+                  padding: EdgeInsets.all(6.r),
+                  child: _isLoading
+                      ? SizedBox(
+                          width: 15.r,
+                          height: 15.r,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(statusColor),
+                          ),
+                        )
+                      : Icon(
+                          Icons.refresh,
+                          size: 17.sp,
+                          color: statusColor,
+                        ),
+                ),
+              ),
             ),
           ],
         ],

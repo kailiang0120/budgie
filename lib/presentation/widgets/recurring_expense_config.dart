@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:intl/intl.dart';
+
 import '../../domain/entities/recurring_expense.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 import 'custom_card.dart';
 import 'custom_dropdown_field.dart';
-import 'date_time_picker_field.dart';
 import 'submit_button.dart';
 
-/// Widget for configuring recurring expense settings
+/// Clean fintech configuration card for recurring expense schedules.
 class RecurringExpenseConfig extends StatefulWidget {
   final RecurringFrequency initialFrequency;
   final int? initialDayOfMonth;
@@ -41,9 +42,6 @@ class _RecurringExpenseConfigState extends State<RecurringExpenseConfig> {
   DayOfWeek? _selectedDayOfWeek;
   DateTime? _selectedEndDate;
 
-  // Only weekly and monthly frequencies are available
-  final List<String> _frequencyOptions = ['Weekly', 'Monthly'];
-
   @override
   void initState() {
     super.initState();
@@ -52,7 +50,6 @@ class _RecurringExpenseConfigState extends State<RecurringExpenseConfig> {
     _selectedDayOfWeek = widget.initialDayOfWeek;
     _selectedEndDate = widget.initialEndDate;
 
-    // Ensure default values are set
     if (_selectedFrequency == RecurringFrequency.weekly &&
         _selectedDayOfWeek == null) {
       _selectedDayOfWeek = DayOfWeek.monday;
@@ -66,189 +63,235 @@ class _RecurringExpenseConfigState extends State<RecurringExpenseConfig> {
     }
   }
 
+  void _selectFrequency(RecurringFrequency frequency) {
+    setState(() {
+      _selectedFrequency = frequency;
+      if (frequency != RecurringFrequency.monthly) {
+        _selectedDayOfMonth = null;
+        widget.onDayOfMonthChanged(null);
+      }
+      if (frequency != RecurringFrequency.weekly) {
+        _selectedDayOfWeek = null;
+        widget.onDayOfWeekChanged(null);
+      } else {
+        _selectedDayOfWeek ??= DayOfWeek.monday;
+        widget.onDayOfWeekChanged(_selectedDayOfWeek);
+      }
+      if (frequency == RecurringFrequency.monthly &&
+          _selectedDayOfMonth == null) {
+        _selectedDayOfMonth = 1;
+        widget.onDayOfMonthChanged(_selectedDayOfMonth);
+      }
+    });
+    widget.onFrequencyChanged(frequency);
+  }
+
+  Future<void> _pickEndDate(BuildContext context) async {
+    final now = DateTime.now();
+    final initial =
+        _selectedEndDate ?? now.add(const Duration(days: 30));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(now) ? now : initial,
+      firstDate: now,
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedEndDate = picked;
+      });
+      widget.onEndDateChanged(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
 
     return CustomCard.withTitle(
-      title: 'Recurring Settings',
+      title: 'Recurring Schedule',
+      icon: Icons.repeat_rounded,
       margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-            // Frequency selection
+          Container(
+            padding: EdgeInsets.all(3.w),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.55 : 0.7,
+              ),
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+            child: Row(
+              children: [RecurringFrequency.weekly, RecurringFrequency.monthly]
+                  .map((frequency) {
+                final isSelected = _selectedFrequency == frequency;
+                return Expanded(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _selectFrequency(frequency),
+                      borderRadius: BorderRadius.circular(9.r),
+                      child: AnimatedContainer(
+                        duration: AppConstants.animationDurationShort,
+                        padding: EdgeInsets.symmetric(vertical: 9.h),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? theme.cardColor
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9.r),
+                          border: isSelected
+                              ? Border.all(
+                                  color: appColors.borderSubtle,
+                                  width: 0.8,
+                                )
+                              : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          frequency.displayName,
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 13.5.sp,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: isSelected
+                                ? colorScheme.primary
+                                : appColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          SizedBox(height: AppConstants.spacingMedium.h),
+          if (_selectedFrequency == RecurringFrequency.weekly)
             CustomDropdownField<String>(
-              value: _selectedFrequency.displayName,
-              items: _frequencyOptions,
-              labelText: 'Frequency',
+              value:
+                  _selectedDayOfWeek?.displayName ?? AppConstants.daysOfWeek.first,
+              items: AppConstants.daysOfWeek,
+              labelText: 'Day of Week',
               onChanged: (value) {
                 if (value != null) {
-                  final frequency = _getFrequencyFromDisplayName(value);
-                  if (frequency != null) {
-                    setState(() {
-                      _selectedFrequency = frequency;
-                      // Reset day selections when frequency changes
-                      if (frequency != RecurringFrequency.monthly) {
-                        _selectedDayOfMonth = null;
-                        widget.onDayOfMonthChanged(null);
-                      }
-                      if (frequency != RecurringFrequency.weekly) {
-                        _selectedDayOfWeek = null;
-                        widget.onDayOfWeekChanged(null);
-                      } else {
-                        // Set default day of week to Monday if not already set
-                        if (_selectedDayOfWeek == null) {
-                          _selectedDayOfWeek = DayOfWeek.monday;
-                          widget.onDayOfWeekChanged(_selectedDayOfWeek);
-                        }
-                      }
-
-                      // Set default day of month to 1 if monthly and not already set
-                      if (frequency == RecurringFrequency.monthly &&
-                          _selectedDayOfMonth == null) {
-                        _selectedDayOfMonth = 1;
-                        widget.onDayOfMonthChanged(_selectedDayOfMonth);
-                      }
-                    });
-                    widget.onFrequencyChanged(frequency);
-                  }
+                  final dayOfWeek = _getDayOfWeekFromDisplayName(value);
+                  setState(() {
+                    _selectedDayOfWeek = dayOfWeek;
+                  });
+                  widget.onDayOfWeekChanged(dayOfWeek);
                 }
               },
               itemLabelBuilder: (item) => item,
-              prefixIcon: Icons.repeat,
-              borderRadius: AppConstants.borderRadiusMedium,
+              prefixIcon: Icons.today_rounded,
             ),
-
-            // Conditional fields based on frequency
-            if (_selectedFrequency == RecurringFrequency.weekly) ...[
-              SizedBox(height: AppConstants.spacingLarge.h),
-              CustomDropdownField<String>(
-                value: _selectedDayOfWeek?.displayName ??
-                    AppConstants.daysOfWeek.first,
-                items: AppConstants.daysOfWeek,
-                labelText: 'Day of Week',
-                onChanged: (value) {
-                  if (value != null) {
-                    final dayOfWeek = _getDayOfWeekFromDisplayName(value);
-                    setState(() {
-                      _selectedDayOfWeek = dayOfWeek;
-                    });
-                    widget.onDayOfWeekChanged(dayOfWeek);
-                  }
-                },
-                itemLabelBuilder: (item) => item,
-                prefixIcon: Icons.today,
-                borderRadius: AppConstants.borderRadiusMedium,
-              ),
-            ],
-
-            if (_selectedFrequency == RecurringFrequency.monthly) ...[
-              SizedBox(height: AppConstants.spacingLarge.h),
-              CustomDropdownField<String>(
-                value: _selectedDayOfMonth?.toString() ?? '1',
-                items: AppConstants.getDaysOfMonth(),
-                labelText: 'Day of Month',
-                onChanged: (value) {
-                  if (value != null) {
-                    final dayOfMonth = int.tryParse(value);
-                    setState(() {
-                      _selectedDayOfMonth = dayOfMonth;
-                    });
-                    widget.onDayOfMonthChanged(dayOfMonth);
-                  }
-                },
-                itemLabelBuilder: (item) => item,
-                prefixIcon: Icons.calendar_today,
-                borderRadius: AppConstants.borderRadiusMedium,
-              ),
-            ],
-
-            // End date selection (optional) - now always shown for recurring expenses
-            SizedBox(height: AppConstants.spacingLarge.h),
-            Text(
-              'End Date (Optional)',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: AppConstants.textSizeMedium.sp,
-                fontWeight: FontWeight.w500,
-              ),
+          if (_selectedFrequency == RecurringFrequency.monthly)
+            CustomDropdownField<String>(
+              value: _selectedDayOfMonth?.toString() ?? '1',
+              items: AppConstants.getDaysOfMonth(),
+              labelText: 'Day of Month',
+              onChanged: (value) {
+                if (value != null) {
+                  final dayOfMonth = int.tryParse(value);
+                  setState(() {
+                    _selectedDayOfMonth = dayOfMonth;
+                  });
+                  widget.onDayOfMonthChanged(dayOfMonth);
+                }
+              },
+              itemLabelBuilder: (item) => item,
+              prefixIcon: Icons.calendar_today_rounded,
             ),
-            SizedBox(height: AppConstants.spacingSmall.h),
-            if (_selectedEndDate != null)
-              DateTimePickerField(
-                dateTime: _selectedEndDate!,
-                onDateChanged: (date) {
-                  setState(() {
-                    _selectedEndDate = date;
-                  });
-                  widget.onEndDateChanged(date);
-                },
-                onTimeChanged: (time) {
-                  // Just update the date without changing time
-                  setState(() {
-                    _selectedEndDate = time;
-                  });
-                  widget.onEndDateChanged(time);
-                },
-                onCurrentTimePressed: () {
-                  final now = DateTime.now();
-                  setState(() {
-                    _selectedEndDate = now;
-                  });
-                  widget.onEndDateChanged(now);
-                },
-              ),
-            if (_selectedEndDate == null)
-              SubmitButton.outlined(
-                text: 'Set End Date',
-                icon: Icons.date_range,
-                borderRadius: AppConstants.borderRadiusMedium,
-                onPressed: () {
-                  final now = DateTime.now().add(const Duration(days: 30));
-                  setState(() {
-                    _selectedEndDate = now;
-                  });
-                  widget.onEndDateChanged(now);
-                },
-              ),
-            if (_selectedEndDate != null) ...[
-              SizedBox(height: AppConstants.spacingSmall.h),
-              TextButton.icon(
-                onPressed: () {
-                  setState(() {
-                    _selectedEndDate = null;
-                  });
-                  widget.onEndDateChanged(null);
-                },
-                icon: Icon(
-                  Icons.clear,
-                  size: AppConstants.iconSizeSmall.sp,
-                  color: colorScheme.error,
-                ),
-                label: Text(
-                  'Remove End Date',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: AppConstants.textSizeSmall.sp,
-                    color: colorScheme.error,
+          SizedBox(height: AppConstants.spacingLarge.h),
+          Text(
+            'End Date (Optional)',
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 13.sp,
+              fontWeight: FontWeight.w500,
+              color: appColors.textSecondary,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          if (_selectedEndDate != null)
+            Row(
+              children: [
+                Expanded(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _pickEndDate(context),
+                      borderRadius: BorderRadius.circular(12.r),
+                      child: Container(
+                        height: 44.h,
+                        padding: EdgeInsets.symmetric(horizontal: 12.w),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12.r),
+                          border: Border.all(color: appColors.borderSubtle),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.event_rounded,
+                              size: 17.sp,
+                              color: colorScheme.primary,
+                            ),
+                            SizedBox(width: 8.w),
+                            Text(
+                              DateFormat('dd MMM yyyy')
+                                  .format(_selectedEndDate!),
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 14.sp,
+                                fontFeatures: AppTheme.tabularFigures,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ],
-        ),
-      );
-  }
-
-  RecurringFrequency? _getFrequencyFromDisplayName(String name) {
-    switch (name) {
-      case 'Weekly':
-        return RecurringFrequency.weekly;
-      case 'Monthly':
-        return RecurringFrequency.monthly;
-      default:
-        return null;
-    }
+                SizedBox(width: 8.w),
+                IconButton(
+                  onPressed: () {
+                    setState(() {
+                      _selectedEndDate = null;
+                    });
+                    widget.onEndDateChanged(null);
+                  },
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 19.sp,
+                    color: colorScheme.error,
+                  ),
+                  tooltip: 'Remove End Date',
+                ),
+              ],
+            )
+          else
+            SubmitButton.tonal(
+              text: 'Set End Date',
+              icon: Icons.date_range_rounded,
+              height: 44,
+              onPressed: () {
+                final defaultEnd =
+                    DateTime.now().add(const Duration(days: 30));
+                setState(() {
+                  _selectedEndDate = defaultEnd;
+                });
+                widget.onEndDateChanged(defaultEnd);
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   DayOfWeek? _getDayOfWeekFromDisplayName(String name) {

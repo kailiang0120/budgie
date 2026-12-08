@@ -2,22 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 
-import '../viewmodels/expenses_viewmodel.dart';
-import '../viewmodels/budget_viewmodel.dart';
+import '../../app/routing/page_transition.dart';
+import '../../core/constants/routes.dart';
+import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
 import '../viewmodels/analysis_viewmodel.dart';
-import '../widgets/bottom_nav_bar.dart';
-import '../widgets/date_picker_button.dart';
+import '../viewmodels/budget_viewmodel.dart';
+import '../viewmodels/expenses_viewmodel.dart';
+import '../widgets/ai_analysis_dialog.dart';
 import '../widgets/animated_float_button.dart';
+import '../widgets/bottom_nav_bar.dart';
 import '../widgets/category_distribution_card.dart';
+import '../widgets/custom_card.dart';
+import '../widgets/date_picker_button.dart';
 import '../widgets/spending_trends_card.dart';
 import '../widgets/state_placeholder.dart';
-import '../widgets/submit_button.dart';
-import '../widgets/ai_analysis_dialog.dart';
-import '../utils/app_constants.dart';
 import 'add_expense_screen.dart';
-
-import '../../core/constants/routes.dart';
-import '../../app/routing/page_transition.dart';
 
 String formatMonthId(DateTime date) {
   return '${date.year}-${date.month.toString().padLeft(2, '0')}';
@@ -38,20 +38,15 @@ class _AnalyticScreenState extends State<AnalyticScreen>
   String? _errorMessage;
   bool _isInitialized = false;
   DateFilterMode _filterMode = DateFilterMode.month;
-
-  // Flag to prevent redundant refreshes
   bool _isDataLoaded = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-
-    // Initialize with default values
     _selectedDate = DateTime.now();
     _currentMonthId = formatMonthId(_selectedDate);
 
-    // Delay initialization to ensure context is available
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _initializeFilters();
@@ -73,25 +68,13 @@ class _AnalyticScreenState extends State<AnalyticScreen>
     try {
       final expensesViewModel =
           Provider.of<ExpensesViewModel>(context, listen: false);
-
-      // Get the screen-specific filter
       _selectedDate = expensesViewModel.getScreenFilterDate('analytics');
       _currentMonthId = formatMonthId(_selectedDate);
 
-      debugPrint('analytic_screen: Diagnostic output redacted');
-      debugPrint('analytic_screen: Diagnostic output redacted');
-      debugPrint('analytic_screen: Diagnostic output redacted');
-
-      // Apply the filter explicitly - only need to call this once
       expensesViewModel.setSelectedMonth(_selectedDate,
           persist: true, screenKey: 'analytics');
-
-      debugPrint('Analytics: Filter applied for analytics screen');
-
-      // Set initialized flag without calling setState during build
       _isInitialized = true;
 
-      // Defer data loading to after build is complete
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _loadData();
@@ -101,12 +84,8 @@ class _AnalyticScreenState extends State<AnalyticScreen>
       debugPrint('analytic_screen: Diagnostic output redacted');
       _selectedDate = DateTime.now();
       _currentMonthId = formatMonthId(_selectedDate);
-      debugPrint('analytic_screen: Diagnostic output redacted');
-
-      // Set initialized flag without calling setState during build
       _isInitialized = true;
 
-      // Defer data loading to after build is complete
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _loadData();
@@ -117,9 +96,7 @@ class _AnalyticScreenState extends State<AnalyticScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // When the app is resumed, refresh the data
     if (state == AppLifecycleState.resumed && mounted) {
-      // Only refresh data when app is resumed from background
       _loadData();
     }
   }
@@ -143,54 +120,30 @@ class _AnalyticScreenState extends State<AnalyticScreen>
     });
 
     try {
-      debugPrint('Analytics: Starting data load...');
       final expensesViewModel =
           Provider.of<ExpensesViewModel>(context, listen: false);
-
-      // Get BudgetViewModel to load budget data as well
       final budgetViewModel =
           Provider.of<BudgetViewModel>(context, listen: false);
-
-      // Get current month ID for consistency
       _currentMonthId = _getMonthIdFromDate(_selectedDate);
-      debugPrint('analytic_screen: Diagnostic output redacted');
 
-      // Only set the filter if it's not already set to avoid redundant operations
       if (!_isDataLoaded) {
-        debugPrint('Analytics: Setting filter for first time');
-        // Apply the filter explicitly - only set it once
         expensesViewModel.setSelectedMonth(_selectedDate,
             persist: true, screenKey: 'analytics');
-
-        debugPrint('Analytics: Filter set, refreshing data...');
-        // Refresh expenses data
         await expensesViewModel.refreshData();
-
-        // Load and refresh budget data
-        debugPrint('analytic_screen: Diagnostic output redacted');
         await budgetViewModel.loadBudget(_currentMonthId);
         await budgetViewModel.refreshBudget(_currentMonthId);
 
-        // Get the current expenses for this month to update budget calculations
         final currentExpenses = expensesViewModel.getExpensesForMonth(
             _selectedDate.year, _selectedDate.month);
-
-        // Recalculate budget with current expenses
         await budgetViewModel.calculateBudgetRemaining(
             currentExpenses, _currentMonthId);
-
         _isDataLoaded = true;
-        debugPrint('Analytics: Data loaded successfully');
       }
 
-      // Force data refresh for dashboard cards
       if (mounted) {
-        setState(() {
-          // Trigger rebuild with fresh data
-        });
+        setState(() {});
       }
     } catch (e) {
-      debugPrint('analytic_screen: Diagnostic output redacted');
       if (mounted) {
         setState(() {
           _errorMessage = 'Failed to load data: ${e.toString()}';
@@ -205,65 +158,38 @@ class _AnalyticScreenState extends State<AnalyticScreen>
     }
   }
 
-  // Method to refresh analytics data (similar to home screen)
   Future<void> _refreshData() async {
     if (!mounted) return;
-
-    debugPrint('Analytics: Manual refresh triggered');
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
-      _isDataLoaded = false; // Reset to force complete refresh
+      _isDataLoaded = false;
     });
 
     try {
       final expensesViewModel =
           Provider.of<ExpensesViewModel>(context, listen: false);
-
-      // Get BudgetViewModel to refresh budget data as well
       final budgetViewModel =
           Provider.of<BudgetViewModel>(context, listen: false);
-
-      // Current month ID for budget refresh
       final monthId = _getMonthIdFromDate(_selectedDate);
 
-      // Step 1: Clear any cached data and refresh expenses from source
-      debugPrint('Analytics: Refreshing expenses data...');
       await expensesViewModel.refreshData();
-
-      // Step 2: Reapply filter for current screen
-      debugPrint('Analytics: Reapplying filter for analytics screen...');
       expensesViewModel.setSelectedMonth(_selectedDate,
           persist: true, screenKey: 'analytics');
 
-      // Step 3: Refresh budget data for the selected month
-      debugPrint('analytic_screen: Diagnostic output redacted');
-
-      // First load the current budget
       await budgetViewModel.loadBudget(monthId);
-
-      // Then refresh the budget to recalculate with expenses
       await budgetViewModel.refreshBudget(monthId);
 
-      // Get the current expenses for this month to update budget calculations
       final currentExpenses = expensesViewModel.getExpensesForMonth(
           _selectedDate.year, _selectedDate.month);
-
-      // Recalculate budget with current expenses
       await budgetViewModel.calculateBudgetRemaining(currentExpenses, monthId);
 
-      debugPrint('Analytics: Budget and expenses data refreshed successfully');
-
       _isDataLoaded = true;
-
       if (mounted) {
-        setState(() {
-          // Trigger rebuild with fresh data
-        });
+        setState(() {});
       }
     } catch (e) {
-      debugPrint('analytic_screen: Diagnostic output redacted');
       if (mounted) {
         setState(() {
           _errorMessage = 'Failed to refresh data: ${e.toString()}';
@@ -279,9 +205,6 @@ class _AnalyticScreenState extends State<AnalyticScreen>
   }
 
   void _onDateChanged(DateTime newDate) {
-    debugPrint('analytic_screen: Diagnostic output redacted');
-
-    // Check if date has actually changed based on filter mode
     bool dateChanged = false;
     switch (_filterMode) {
       case DateFilterMode.day:
@@ -298,33 +221,19 @@ class _AnalyticScreenState extends State<AnalyticScreen>
         break;
     }
 
-    if (!dateChanged) {
-      debugPrint(
-          'Analytics: Date unchanged for current filter mode, skipping refresh');
-      return;
-    }
+    if (!dateChanged) return;
 
     setState(() {
       _selectedDate = newDate;
       _currentMonthId = formatMonthId(_selectedDate);
       _errorMessage = null;
-      _isDataLoaded = false; // Reset data loaded flag when date changes
+      _isDataLoaded = false;
     });
 
-    debugPrint('analytic_screen: Diagnostic output redacted');
-    debugPrint('analytic_screen: Diagnostic output redacted');
-
-    // Save to screen-specific filter and force reload
     final expensesViewModel =
         Provider.of<ExpensesViewModel>(context, listen: false);
-
-    debugPrint('analytic_screen: Diagnostic output redacted');
-    // Set filter based on mode
     expensesViewModel.setFilterMode(_filterMode, _selectedDate,
         screenKey: 'analytics');
-
-    debugPrint('Analytics: Filter set, loading data...');
-    // Load data with the new date filter
     _loadData();
   }
 
@@ -333,19 +242,13 @@ class _AnalyticScreenState extends State<AnalyticScreen>
 
     setState(() {
       _filterMode = newMode;
-      _isDataLoaded = false; // Reset data loaded flag when filter mode changes
+      _isDataLoaded = false;
     });
 
-    debugPrint('analytic_screen: Diagnostic output redacted');
-
-    // Apply the new filter mode
     final expensesViewModel =
         Provider.of<ExpensesViewModel>(context, listen: false);
-
     expensesViewModel.setFilterMode(_filterMode, _selectedDate,
         screenKey: 'analytics');
-
-    // Reload data with new filter mode
     _loadData();
   }
 
@@ -361,14 +264,13 @@ class _AnalyticScreenState extends State<AnalyticScreen>
       icon: isAuthError ? Icons.analytics_rounded : Icons.error_outline,
       title: isAuthError ? 'Sign in required' : 'Unable to load analytics',
       message: isAuthError
-          ? 'Login to analyze your spending habits'
+          ? 'Sign in to view analytics'
           : _errorMessage ?? 'Error occurred',
-      actionLabel: isAuthError ? 'Login' : 'Retry again',
+      actionLabel: isAuthError ? 'Login' : 'Retry',
       onAction: isAuthError ? _navigateToLogin : _loadData,
     );
   }
 
-  /// Show AI analysis dialog with spending behavior and budget reallocation
   void _showAIAnalysisDialog(BuildContext context) {
     final analysisViewModel =
         Provider.of<AnalysisViewModel>(context, listen: false);
@@ -381,10 +283,7 @@ class _AnalyticScreenState extends State<AnalyticScreen>
         analysisViewModel: analysisViewModel,
       ),
     ).then((result) {
-      // If recommendations were applied successfully, refresh the budget data
       if (result == true && mounted) {
-        debugPrint(
-            'Analytics: Budget recommendations applied, refreshing data...');
         _refreshData();
       }
     });
@@ -392,57 +291,40 @@ class _AnalyticScreenState extends State<AnalyticScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+        backgroundColor: theme.scaffoldBackgroundColor,
         automaticallyImplyLeading: false,
-        title: Text(
-          AppConstants.analyticsTitle,
-          style:
-              TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
-        ),
+        title: const Text(AppConstants.analyticsTitle),
         centerTitle: true,
         bottom: PreferredSize(
-          preferredSize: Size.fromHeight(1.h),
-          child: Container(
-            color: Theme.of(context).dividerColor,
-            height: 0.5.h,
-          ),
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: appColors.borderSubtle),
         ),
       ),
       body: _isLoading
           ? Center(
-              child: CircularProgressIndicator(
-                color: Theme.of(context).colorScheme.primary,
-              ),
+              child: CircularProgressIndicator(color: colorScheme.primary),
             )
           : _errorMessage != null
               ? _buildErrorWidget()
               : RefreshIndicator(
-                  color: Theme.of(context).colorScheme.primary,
-                  onRefresh: () async {
-                    // Use the unified refresh method for complete data reload
-                    await _refreshData();
-                  },
+                  color: colorScheme.primary,
+                  onRefresh: _refreshData,
                   child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
                       SliverPadding(
-                        padding:
-                            EdgeInsets.only(top: AppConstants.spacingLarge.h),
-                        sliver:
-                            const SliverToBoxAdapter(child: SizedBox.shrink()),
-                      ),
-
-                      SliverPadding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: AppConstants.spacingLarge.w,
-                            vertical: AppConstants.spacingSmall.h),
+                        padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 12.h),
                         sliver: SliverToBoxAdapter(
                           child: DatePickerButton(
                             date: _selectedDate,
-                            themeColor: Theme.of(context).colorScheme.primary,
+                            themeColor: colorScheme.primary,
                             prefix: 'Filter by',
                             onDateChanged: _onDateChanged,
                             filterMode: _filterMode,
@@ -451,45 +333,100 @@ class _AnalyticScreenState extends State<AnalyticScreen>
                           ),
                         ),
                       ),
-
-                      // AI Analysis Button
                       SliverPadding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: AppConstants.spacingLarge.w,
-                            vertical: AppConstants.spacingSmall.h),
+                        padding: EdgeInsets.symmetric(horizontal: 16.w),
                         sliver: SliverToBoxAdapter(
                           child: Consumer<AnalysisViewModel>(
                             builder: (context, analysisViewModel, child) {
-                              return SubmitButton(
-                                text: 'Get AI Analysis',
-                                isLoading: analysisViewModel.isLoading,
-                                loadingText: 'Analyzing...',
-                                onPressed: () => _showAIAnalysisDialog(context),
-                                icon: Icons.psychology,
-                                width: double.infinity,
+                              final busy = analysisViewModel.isLoading;
+                              return CustomCard(
+                                tonal: true,
+                                margin: EdgeInsets.only(bottom: 14.h),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 14.w,
+                                  vertical: 12.h,
+                                ),
+                                onTap: busy
+                                    ? null
+                                    : () => _showAIAnalysisDialog(context),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 40.r,
+                                      height: 40.r,
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.primary
+                                            .withValues(alpha: 0.14),
+                                        borderRadius:
+                                            BorderRadius.circular(12.r),
+                                      ),
+                                      child: busy
+                                          ? Padding(
+                                              padding: EdgeInsets.all(10.r),
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: colorScheme.primary,
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.auto_awesome_rounded,
+                                              color: colorScheme.primary,
+                                              size: 20.sp,
+                                            ),
+                                    ),
+                                    SizedBox(width: 12.w),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            busy
+                                                ? 'Analyzing spending...'
+                                                : 'Get AI Analysis',
+                                            style: TextStyle(
+                                              fontFamily: AppTheme.fontFamily,
+                                              fontSize: 14.5.sp,
+                                              fontWeight: FontWeight.w600,
+                                              color: colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          SizedBox(height: 2.h),
+                                          Text(
+                                            'Spending insights & budget tips',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily: AppTheme.fontFamily,
+                                              fontSize: 12.sp,
+                                              color: appColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: colorScheme.primary,
+                                      size: 20.sp,
+                                    ),
+                                  ],
+                                ),
                               );
                             },
                           ),
                         ),
                       ),
-
-                      // Category Distribution Pie Chart
                       SliverPadding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: AppConstants.spacingLarge.w,
-                            vertical: AppConstants.spacingLarge.h),
+                        padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 14.h),
                         sliver: SliverToBoxAdapter(
                           child: CategoryDistributionCard(
                             selectedDate: _selectedDate,
                           ),
                         ),
                       ),
-
-                      // Spending Trends Visualization
                       SliverPadding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: AppConstants.spacingLarge.w,
-                            vertical: AppConstants.spacingSmall.h),
+                        padding: EdgeInsets.symmetric(horizontal: 16.w),
                         sliver: SliverToBoxAdapter(
                           child: SpendingTrendsCard(
                             selectedDate: _selectedDate,
@@ -497,12 +434,11 @@ class _AnalyticScreenState extends State<AnalyticScreen>
                           ),
                         ),
                       ),
-
                       SliverPadding(
                         padding: EdgeInsets.only(
-                            bottom: AppConstants.bottomPaddingWithNavBar.h),
-                        sliver:
-                            const SliverToBoxAdapter(child: SizedBox.shrink()),
+                          bottom: AppConstants.bottomPaddingWithNavBar.h,
+                        ),
+                        sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
                       ),
                     ],
                   ),
@@ -518,25 +454,20 @@ class _AnalyticScreenState extends State<AnalyticScreen>
               settings: const RouteSettings(name: Routes.expenses),
             ),
           ).then((result) {
-            // Only refresh data if an expense was actually added (result == true)
             if (!mounted || result != true) return;
-
-            // Refresh the analytics data using unified refresh method
             _refreshData();
           });
         },
-        backgroundColor: Theme.of(context).colorScheme.primary,
+        backgroundColor: colorScheme.primary,
         shape: const CircleBorder(),
         enableFeedback: true,
         reactToRouteChange: true,
-        child: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary),
+        child: Icon(Icons.add_rounded, color: colorScheme.onPrimary),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomNavBar(
         currentIndex: 1,
-        onTap: (idx) {
-          // Navigation is handled in BottomNavBar
-        },
+        onTap: (idx) {},
       ),
     );
   }

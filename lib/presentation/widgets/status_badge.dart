@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
 
-/// Shared pill badge for status, criticality, and summary tags.
+/// Shared fintech pill badge for status, criticality, and summary tags.
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -26,27 +27,21 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBg = backgroundColor ??
-        color.withAlpha((255 * AppConstants.opacityOverlay).toInt());
+    final effectiveBg = backgroundColor ?? color.withValues(alpha: 0.12);
+    final effectiveBorder = borderColor ??
+        (backgroundColor == null ? color.withValues(alpha: 0.24) : null);
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal:
-            (compact ? AppConstants.spacingSmall : AppConstants.spacingMedium)
-                .w,
-        vertical:
-            (compact ? AppConstants.spacingXXSmall : AppConstants.spacingXSmall)
-                .h,
+        horizontal: (compact ? 8.0 : 10.0).w,
+        vertical: (compact ? 3.0 : 5.0).h,
       ),
       decoration: BoxDecoration(
         color: effectiveBg,
-        borderRadius: BorderRadius.circular(
-          (compact
-                  ? AppConstants.borderRadiusMedium
-                  : AppConstants.borderRadiusLarge)
-              .r,
-        ),
-        border: borderColor != null ? Border.all(color: borderColor!) : null,
+        borderRadius: BorderRadius.circular(999.r),
+        border: effectiveBorder != null
+            ? Border.all(color: effectiveBorder, width: 0.8)
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -54,30 +49,26 @@ class StatusBadge extends StatelessWidget {
           if (icon != null) ...[
             Icon(
               icon,
-              size: (compact
-                      ? AppConstants.iconSizeSmall
-                      : AppConstants.iconSizeMedium)
-                  .sp,
+              size: (compact ? 12.0 : 14.0).sp,
               color: color,
             ),
-            SizedBox(width: AppConstants.spacingXSmall.w),
+            SizedBox(width: 4.w),
           ],
           Flexible(
             child: Text(
               label,
               style: TextStyle(
-                fontSize: (compact
-                        ? AppConstants.textSizeXSmall
-                        : AppConstants.textSizeSmall)
-                    .sp,
+                fontFamily: AppTheme.fontFamily,
+                fontSize: (compact ? 11.0 : 12.0).sp,
                 fontWeight: FontWeight.w600,
+                fontFeatures: AppTheme.tabularFigures,
                 color: color,
               ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
           if (trailing != null) ...[
-            SizedBox(width: AppConstants.spacingSmall.w),
+            SizedBox(width: AppConstants.spacingXSmall.w),
             trailing!,
           ],
         ],

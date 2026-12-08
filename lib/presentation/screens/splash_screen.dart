@@ -33,11 +33,11 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _logoScaleAnimation = Tween<double>(
-      begin: 0.8,
+      begin: 0.85,
       end: 1.0,
     ).animate(CurvedAnimation(
       parent: _animationController,
-      curve: const Interval(0.0, 0.6, curve: Curves.elasticOut),
+      curve: const Interval(0.0, 0.6, curve: Curves.easeOutCubic),
     ));
 
     _fadeAnimation = Tween<double>(
@@ -111,10 +111,14 @@ class _SplashScreenState extends State<SplashScreen>
                   SizedBox(height: AppConstants.spacingHuge.h),
                   FadeTransition(
                     opacity: _fadeAnimation,
-                    child: CircularProgressIndicator(
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(appColors.onSplash),
-                      strokeWidth: 1.w,
+                    child: SizedBox(
+                      width: 24.r,
+                      height: 24.r,
+                      child: CircularProgressIndicator(
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(appColors.onSplash),
+                        strokeWidth: 2.5,
+                      ),
                     ),
                   ),
                   SizedBox(height: AppConstants.spacingLarge.h),
@@ -123,10 +127,10 @@ class _SplashScreenState extends State<SplashScreen>
                     child: Text(
                       'Loading...',
                       style: TextStyle(
-                        color: appColors.onSplash,
+                        color: appColors.onSplash.withValues(alpha: 0.85),
                         fontSize: AppConstants.textSizeSmall.sp,
-                        fontWeight: FontWeight.w300,
-                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: 0.8,
                       ),
                     ),
                   ),

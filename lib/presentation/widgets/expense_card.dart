@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../domain/entities/expense.dart';
-import '../../domain/entities/recurring_expense.dart';
 
 import '../../core/constants/routes.dart';
+import '../../domain/entities/expense.dart';
+import '../../domain/entities/recurring_expense.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 import '../utils/category_manager.dart';
@@ -44,10 +44,10 @@ class _ExpenseCardState extends State<ExpenseCard>
     );
     _slideAnimation = Tween<Offset>(
       begin: Offset.zero,
-      end: const Offset(-0.37, 0), // Slide to reveal round action buttons
+      end: const Offset(-0.34, 0),
     ).animate(CurvedAnimation(
       parent: _animationController,
-      curve: Curves.easeInOutCubic,
+      curve: Curves.easeOutCubic,
     ));
   }
 
@@ -58,7 +58,7 @@ class _ExpenseCardState extends State<ExpenseCard>
   }
 
   void _navigateToEdit() async {
-    _closeSwipe(); // Close swipe before navigating
+    _closeSwipe();
     final result = await Navigator.pushNamed(
       context,
       Routes.editExpense,
@@ -70,7 +70,6 @@ class _ExpenseCardState extends State<ExpenseCard>
 
       if (!mounted) return;
 
-      // Refresh budget data after expense update with a delay
       final budgetVM = Provider.of<BudgetViewModel>(context, listen: false);
       final monthId =
           '${widget.expense.date.year}-${widget.expense.date.month.toString().padLeft(2, '0')}';
@@ -84,12 +83,11 @@ class _ExpenseCardState extends State<ExpenseCard>
   }
 
   Future<void> _showDeleteConfirmation() async {
-    _closeSwipe(); // Close swipe before showing dialog
+    _closeSwipe();
     final confirmed = await DialogUtils.showDeleteConfirmation(
       context,
       title: 'Delete Expense',
-      content:
-          'Are you sure you want to delete this expense? This action cannot be undone.',
+      content: 'Delete this expense? This cannot be undone.',
     );
     if (confirmed && mounted) {
       _deleteExpense();
@@ -104,16 +102,12 @@ class _ExpenseCardState extends State<ExpenseCard>
           '${widget.expense.date.year}-${widget.expense.date.month.toString().padLeft(2, '0')}';
 
       await viewModel.deleteExpense(widget.expense.id, widget.expense.date);
-
-      // Clear any cached filter data to ensure deleted expense doesn't show up
       await viewModel.refreshData();
 
-      // Trigger the callback to refresh the parent widget
       if (widget.onExpenseUpdated != null) {
         widget.onExpenseUpdated!();
       }
 
-      // Add a small delay then refresh budget data after expense deletion
       if (mounted) {
         Future.delayed(AppConstants.animationDurationMedium, () {
           if (mounted) {
@@ -141,23 +135,19 @@ class _ExpenseCardState extends State<ExpenseCard>
   }
 
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    // Calculate the sensitivity of the swipe
-    double sensitivity = 8.0.w;
+    final sensitivity = 8.0.w;
 
     if (details.delta.dx < -sensitivity && !_isSwipeOpened) {
-      // Swipe left to show actions
       setState(() {
         _isSwipeOpened = true;
       });
       _animationController.forward();
     } else if (details.delta.dx > sensitivity && _isSwipeOpened) {
-      // Swipe right to hide actions
       _closeSwipe();
     }
   }
 
   void _onHorizontalDragEnd(DragEndDetails details) {
-    // Auto-close if swipe velocity is high enough to the right
     if (details.primaryVelocity != null &&
         details.primaryVelocity! > 100 &&
         _isSwipeOpened) {
@@ -174,68 +164,77 @@ class _ExpenseCardState extends State<ExpenseCard>
     }
   }
 
+  String _paymentMethodLabel(PaymentMethod method) {
+    switch (method) {
+      case PaymentMethod.card:
+        return 'Card';
+      case PaymentMethod.cash:
+        return 'Cash';
+      case PaymentMethod.eWallet:
+        return 'E-Wallet';
+      case PaymentMethod.bankTransfer:
+        return 'Bank Transfer';
+      case PaymentMethod.other:
+        return 'Other';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
     final expense = widget.expense;
     final category = expense.category;
     final categoryColor = CategoryManager.getColor(category);
     final categoryIcon = CategoryManager.getIcon(category);
     final categoryName = CategoryManager.getName(category);
 
-    // Format date
-    final dateFormatter = DateFormat(AppConstants.shortDateFormat);
-    final formattedDate = dateFormatter.format(expense.date);
+    final primaryTitle =
+        expense.remark.trim().isNotEmpty ? expense.remark.trim() : categoryName;
 
-    // Format time
-    final timeFormatter = DateFormat(AppConstants.shortTimeFormat);
-    final formattedTime = timeFormatter.format(expense.date);
-
-    // Format amount with the original currency from the expense record
+    final formattedDate = DateFormat('d MMM').format(expense.date);
     final formattedAmount =
         CurrencyFormatter.formatAmount(expense.amount, expense.currency);
 
-    // Get recurring badge info if applicable
     final bool isRecurring = expense.isRecurring;
-    RecurringFrequency? frequency;
-    if (isRecurring && expense.recurringDetails != null) {
-      frequency = expense.recurringDetails!.frequency;
-    }
+    final RecurringFrequency? frequency =
+        isRecurring ? expense.recurringDetails?.frequency : null;
+
+    final radius = BorderRadius.circular(AppConstants.borderRadiusLarge.r);
 
     return GestureDetector(
       onTap: _navigateToEdit,
       onHorizontalDragUpdate: _onHorizontalDragUpdate,
       onHorizontalDragEnd: _onHorizontalDragEnd,
       child: Container(
-        margin: AppConstants.cardMarginSmall,
+        margin: EdgeInsets.only(bottom: 10.h),
         child: Stack(
           children: [
-            // Action buttons container (positioned behind the card)
             Positioned.fill(
               child: Container(
-                margin: EdgeInsets.only(right: AppConstants.spacingXSmall.w),
                 decoration: BoxDecoration(
-                  color: context.appColors.textMuted
-                      .withAlpha((255 * AppConstants.opacityHigh).toInt()),
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: theme.brightness == Brightness.dark ? 0.55 : 0.75,
+                  ),
+                  borderRadius: radius,
+                  border: Border.all(color: appColors.borderSubtle, width: 1),
                 ),
                 alignment: Alignment.centerRight,
                 child: Padding(
-                  padding: EdgeInsets.only(right: AppConstants.spacingMedium.w),
+                  padding: EdgeInsets.only(right: 14.w),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Edit button
                       _buildActionButton(
-                        Icons.edit,
-                        context.appColors.textSecondary,
+                        Icons.edit_outlined,
+                        colorScheme.primary,
                         _navigateToEdit,
                       ),
-                      SizedBox(width: AppConstants.spacingMedium.w),
-                      // Delete button
+                      SizedBox(width: 10.w),
                       _buildActionButton(
-                        Icons.delete,
-                        Theme.of(context).colorScheme.error,
+                        Icons.delete_outline_rounded,
+                        colorScheme.error,
                         _showDeleteConfirmation,
                       ),
                     ],
@@ -243,194 +242,83 @@ class _ExpenseCardState extends State<ExpenseCard>
                 ),
               ),
             ),
-            // Main card content (animated)
             SlideTransition(
               position: _slideAnimation,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.appColors.shadow.withAlpha(
-                          (255 * AppConstants.opacityOverlay).toInt()),
-                      blurRadius: AppConstants.elevationSmall * 2,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: theme.cardColor,
+                  borderRadius: radius,
+                  border: Border.all(color: appColors.borderSubtle, width: 1),
                 ),
                 child: Padding(
-                  padding: AppConstants.containerPaddingLarge,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14.w,
+                    vertical: 12.h,
+                  ),
                   child: Row(
                     children: [
-                      // Category icon
                       Container(
-                        width: 50.w,
-                        height: 50.h,
+                        width: 42.r,
+                        height: 42.r,
                         decoration: BoxDecoration(
-                          color: categoryColor.withAlpha(
-                              (255 * AppConstants.opacityOverlay).toInt()),
-                          borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusLarge.r),
+                          color: categoryColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12.r),
                         ),
                         child: Icon(
                           categoryIcon,
                           color: categoryColor,
-                          size: AppConstants.iconSizeLarge.sp,
+                          size: 20.sp,
                         ),
                       ),
-                      SizedBox(width: AppConstants.spacingMedium.w),
-                      // Expense details
+                      SizedBox(width: 12.w),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                // Title with optional recurring badge
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          categoryName,
-                                          style: TextStyle(
-                                            fontFamily: AppTheme.fontFamily,
-                                            fontSize:
-                                                AppConstants.textSizeLarge.sp,
-                                            fontWeight: FontWeight.w500,
-                                            color: categoryColor,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      if (isRecurring) ...[
-                                        SizedBox(
-                                            width:
-                                                AppConstants.spacingXSmall.w),
-                                        _buildRecurringBadge(frequency),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                // Amount
-                                Text(
-                                  formattedAmount,
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    fontSize: AppConstants.textSizeLarge.sp,
-                                    fontWeight: FontWeight.w600,
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: AppConstants.spacingXSmall.h),
-                            // Category and date/time
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Remarks text with proper wrapping
-                                Expanded(
-                                  flex: 1,
+                                Flexible(
                                   child: Text(
-                                    expense.remark.isNotEmpty
-                                        ? expense.remark
-                                        : 'No remarks',
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      fontSize: AppConstants.textSizeSmall.sp,
-                                      color: expense.remark.isNotEmpty
-                                          ? context.appColors.textSecondary
-                                          : context.appColors.textMuted,
-                                      fontStyle: expense.remark.isNotEmpty
-                                          ? FontStyle.normal
-                                          : FontStyle.italic,
-                                    ),
+                                    primaryTitle,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
+                                      fontSize: 14.5.sp,
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.onSurface,
+                                    ),
                                   ),
                                 ),
-                                SizedBox(width: AppConstants.spacingSmall.w),
-                                // Date and time section
-                                Expanded(
-                                  flex: 2,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.calendar_today,
-                                            size: AppConstants.iconSizeSmall.sp,
-                                            color: context
-                                                .appColors.textSecondary,
-                                          ),
-                                          SizedBox(
-                                              width: AppConstants
-                                                  .spacingXXSmall.w),
-                                          Flexible(
-                                            child: Text(
-                                              formattedDate,
-                                              style: TextStyle(
-                                                fontFamily: AppTheme.fontFamily,
-                                                fontSize: AppConstants
-                                                    .textSizeSmall.sp,
-                                                color: context
-                                                    .appColors.textSecondary,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      if (formattedTime.isNotEmpty) ...[
-                                        SizedBox(
-                                            height:
-                                                AppConstants.spacingXXSmall.h),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.access_time,
-                                              size:
-                                                  AppConstants.iconSizeSmall.sp,
-                                              color: context
-                                                  .appColors.textSecondary,
-                                            ),
-                                            SizedBox(
-                                                width: AppConstants
-                                                    .spacingXXSmall.w),
-                                            Flexible(
-                                              child: Text(
-                                                formattedTime,
-                                                style: TextStyle(
-                                                  fontFamily:
-                                                      AppTheme.fontFamily,
-                                                  fontSize: AppConstants
-                                                      .textSizeSmall.sp,
-                                                  color: context
-                                                      .appColors.textSecondary,
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
+                                if (isRecurring) ...[
+                                  SizedBox(width: 6.w),
+                                  _buildRecurringBadge(frequency),
+                                ],
                               ],
                             ),
+                            SizedBox(height: 3.h),
+                            Text(
+                              '$categoryName · ${_paymentMethodLabel(expense.method)} · $formattedDate',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 11.5.sp,
+                                color: appColors.textSecondary,
+                              ),
+                            ),
                           ],
+                        ),
+                      ),
+                      SizedBox(width: 10.w),
+                      Text(
+                        formattedAmount,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: AppTheme.tabularFigures,
+                          color: colorScheme.onSurface,
                         ),
                       ),
                     ],
@@ -446,19 +334,12 @@ class _ExpenseCardState extends State<ExpenseCard>
 
   Widget _buildActionButton(IconData icon, Color color, VoidCallback onTap) {
     return Container(
-      width: 40.w,
-      height: 40.h,
+      width: 38.r,
+      height: 38.r,
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: color.withValues(alpha: 0.12),
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: context.appColors.shadow
-                .withAlpha((255 * AppConstants.opacityLow).toInt()),
-            blurRadius: AppConstants.elevationSmall * 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
       ),
       child: Material(
         color: Colors.transparent,
@@ -468,7 +349,7 @@ class _ExpenseCardState extends State<ExpenseCard>
           child: Icon(
             icon,
             color: color,
-            size: AppConstants.iconSizeMedium.sp,
+            size: 18.sp,
           ),
         ),
       ),
@@ -481,15 +362,15 @@ class _ExpenseCardState extends State<ExpenseCard>
 
     switch (frequency) {
       case RecurringFrequency.weekly:
-        icon = Icons.view_week;
+        icon = Icons.view_week_rounded;
         tooltip = 'Weekly recurring expense';
         break;
       case RecurringFrequency.monthly:
-        icon = Icons.calendar_month;
+        icon = Icons.calendar_month_rounded;
         tooltip = 'Monthly recurring expense';
         break;
       default:
-        icon = Icons.repeat;
+        icon = Icons.repeat_rounded;
         tooltip = 'Recurring expense';
         break;
     }
@@ -498,15 +379,14 @@ class _ExpenseCardState extends State<ExpenseCard>
     return Tooltip(
       message: tooltip,
       child: Container(
-        padding: EdgeInsets.all(4.r),
+        padding: EdgeInsets.all(3.r),
         decoration: BoxDecoration(
-          color: primaryColor
-              .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
-          borderRadius: BorderRadius.circular(AppConstants.borderRadiusSmall.r),
+          color: primaryColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6.r),
         ),
         child: Icon(
           icon,
-          size: AppConstants.iconSizeSmall.sp,
+          size: 12.sp,
           color: primaryColor,
         ),
       ),

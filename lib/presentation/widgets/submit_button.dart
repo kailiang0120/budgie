@@ -4,7 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 
-/// Shared primary & outlined button component using centralized theme colors.
+/// Shared primary, tonal & outlined button component using centralized theme colors.
 class SubmitButton extends StatelessWidget {
   final String text;
   final String loadingText;
@@ -18,6 +18,7 @@ class SubmitButton extends StatelessWidget {
   final double height;
   final bool enabled;
   final bool isOutlined;
+  final bool isTonal;
 
   const SubmitButton({
     super.key,
@@ -27,12 +28,13 @@ class SubmitButton extends StatelessWidget {
     required this.onPressed,
     this.color,
     this.foregroundColor,
-    this.borderRadius = AppConstants.borderRadiusCircular,
+    this.borderRadius = AppConstants.borderRadiusMedium,
     this.icon,
     this.width,
-    this.height = 45.0,
+    this.height = AppConstants.componentHeightStandard,
     this.enabled = true,
     this.isOutlined = false,
+    this.isTonal = false,
   });
 
   /// Secondary outlined button variant sharing typography, spacing, and shape.
@@ -44,18 +46,36 @@ class SubmitButton extends StatelessWidget {
     required this.onPressed,
     this.color,
     this.foregroundColor,
-    this.borderRadius = AppConstants.borderRadiusLarge,
+    this.borderRadius = AppConstants.borderRadiusMedium,
     this.icon,
     this.width,
-    this.height = 45.0,
+    this.height = AppConstants.componentHeightStandard,
     this.enabled = true,
-  }) : isOutlined = true;
+  })  : isOutlined = true,
+        isTonal = false;
+
+  /// Soft tonal button variant for secondary/fintech inline actions.
+  const SubmitButton.tonal({
+    super.key,
+    required this.text,
+    this.loadingText = AppConstants.processingText,
+    this.isLoading = false,
+    required this.onPressed,
+    this.color,
+    this.foregroundColor,
+    this.borderRadius = AppConstants.borderRadiusMedium,
+    this.icon,
+    this.width,
+    this.height = AppConstants.componentHeightStandard,
+    this.enabled = true,
+  })  : isOutlined = false,
+        isTonal = true;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final effectiveColor = color ?? colorScheme.primary;
-    final effectiveForeground = isOutlined
+    final effectiveForeground = (isOutlined || isTonal)
         ? (foregroundColor ?? effectiveColor)
         : (foregroundColor ?? colorScheme.onPrimary);
     final isButtonEnabled = enabled && !isLoading;
@@ -63,7 +83,7 @@ class SubmitButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(borderRadius.r),
     );
     final buttonPadding = EdgeInsets.symmetric(
-      horizontal: AppConstants.spacingMedium.w,
+      horizontal: 12.w,
       vertical: AppConstants.spacingSmall.h,
     );
 
@@ -73,22 +93,22 @@ class SubmitButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               SizedBox(
-                width: AppConstants.iconSizeSmall.w,
-                height: AppConstants.iconSizeSmall.h,
+                width: 16.r,
+                height: 16.r,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2.w,
+                  strokeWidth: 2,
                   color: effectiveForeground,
                 ),
               ),
-              SizedBox(width: AppConstants.spacingMedium.w),
+              SizedBox(width: AppConstants.spacingSmall.w + 2.w),
               Flexible(
                 child: Text(
                   loadingText,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: AppConstants.textSizeMedium.sp,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w600,
                     color: effectiveForeground,
                   ),
                 ),
@@ -107,38 +127,53 @@ class SubmitButton extends StatelessWidget {
                 foregroundColor: effectiveForeground,
                 side: BorderSide(
                   color: isButtonEnabled
-                      ? effectiveColor
-                      : effectiveColor
-                          .withAlpha((255 * AppConstants.opacityMedium).toInt()),
+                      ? effectiveColor.withValues(alpha: 0.45)
+                      : effectiveColor.withValues(alpha: 0.18),
+                  width: 1,
                 ),
                 padding: buttonPadding,
                 shape: shape,
               ),
               child: content,
             )
-          : ElevatedButton(
-              onPressed: isButtonEnabled ? onPressed : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: effectiveColor,
-                foregroundColor: effectiveForeground,
-                disabledBackgroundColor: effectiveColor
-                    .withAlpha((255 * AppConstants.opacityMedium).toInt()),
-                disabledForegroundColor: effectiveForeground
-                    .withAlpha((255 * AppConstants.opacityFull).toInt()),
-                padding: buttonPadding,
-                shape: shape,
-                elevation: AppConstants.elevationStandard,
-              ),
-              child: content,
-            ),
+          : isTonal
+              ? TextButton(
+                  onPressed: isButtonEnabled ? onPressed : null,
+                  style: TextButton.styleFrom(
+                    backgroundColor: isButtonEnabled
+                        ? effectiveColor.withValues(alpha: 0.12)
+                        : effectiveColor.withValues(alpha: 0.06),
+                    foregroundColor: effectiveForeground,
+                    padding: buttonPadding,
+                    shape: shape,
+                  ),
+                  child: content,
+                )
+              : ElevatedButton(
+                  onPressed: isButtonEnabled ? onPressed : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: effectiveColor,
+                    foregroundColor: effectiveForeground,
+                    disabledBackgroundColor:
+                        effectiveColor.withValues(alpha: 0.35),
+                    disabledForegroundColor:
+                        effectiveForeground.withValues(alpha: 0.8),
+                    padding: buttonPadding,
+                    shape: shape,
+                    elevation: 0,
+                    shadowColor: Colors.transparent,
+                  ),
+                  child: content,
+                ),
     );
   }
 
   Widget _buildButtonContent(Color textColor) {
     final textStyle = TextStyle(
       fontFamily: AppTheme.fontFamily,
-      fontSize: AppConstants.textSizeLarge.sp,
-      fontWeight: FontWeight.w500,
+      fontSize: 14.5.sp,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.1,
       color: textColor,
     );
 
@@ -147,8 +182,8 @@ class SubmitButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: AppConstants.iconSizeMedium.sp, color: textColor),
-          SizedBox(width: AppConstants.spacingSmall.w),
+          Icon(icon, size: 18.sp, color: textColor),
+          SizedBox(width: 6.w),
           Flexible(
             child: Text(
               text,

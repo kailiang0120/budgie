@@ -13,6 +13,7 @@ import '../utils/snackbar_utils.dart';
 import '../widgets/app_progress_bar.dart';
 import '../widgets/custom_card.dart';
 import '../widgets/custom_text_field.dart';
+import '../widgets/status_badge.dart';
 import '../widgets/submit_button.dart';
 import '../utils/currency_formatter.dart';
 import '../../data/infrastructure/services/settings_service.dart';
@@ -521,15 +522,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
     // Priority order:
     // 1. Existing budget currency (if it exists)
     // 2. User's setting currency
-    if (budgetVM.budget != null && _currency != budgetVM.budget!.currency) {
-      setState(() {
-        _currency = budgetVM.budget!.currency;
-      });
-    } else if (_currency != settingsService.currency) {
-      setState(() {
-        _currency = settingsService.currency;
-      });
-    }
+    _currency = budgetVM.budget?.currency ?? settingsService.currency;
 
     final currencySymbol = CurrencyFormatter.getCurrencySymbol(_currency);
     final theme = Theme.of(context);
@@ -550,12 +543,20 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
           // Only show delete button if budget exists
           if (budgetVM.budget != null)
             IconButton(
-              icon: const Icon(Icons.delete),
+              icon: const Icon(Icons.delete_outline_rounded),
               color: colorScheme.error,
               onPressed: () => _showDeleteConfirmation(context),
               tooltip: 'Delete Budget',
             ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 0.75,
+            thickness: 0.75,
+            color: theme.dividerColor.withValues(alpha: 0.6),
+          ),
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -591,10 +592,13 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                       return ValueListenableBuilder<double>(
                         valueListenable: _totalAllocatedNotifier,
                         builder: (context, totalAllocated, _) {
-                          final total = totalBudget ?? 0;
-                          final percentage = total > 0
-                              ? (totalAllocated / total * 100).clamp(0, 100)
-                              : 0.0;
+                          final totalPercentage =
+                              _getTotalAllocatedPercentage();
+                          final Color statusColor = totalPercentage > 100
+                              ? colorScheme.error
+                              : totalPercentage == 100
+                                  ? appColors.success
+                                  : appColors.warning;
 
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,87 +607,35 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'Allocated: $currencySymbol${totalAllocated.toStringAsFixed(2)}',
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      fontSize: AppConstants.textSizeMedium.sp,
-                                      color: appColors.textSecondary,
+                                  Flexible(
+                                    child: Text(
+                                      'Allocated: $currencySymbol${totalAllocated.toStringAsFixed(2)}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.tabular(
+                                        TextStyle(
+                                          fontFamily: AppTheme.fontFamily,
+                                          fontSize:
+                                              AppConstants.textSizeMedium.sp,
+                                          fontWeight: FontWeight.w500,
+                                          color: appColors.textSecondary,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    '${percentage.toStringAsFixed(1)}%',
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      fontSize: AppConstants.textSizeMedium.sp,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                  SizedBox(width: AppConstants.spacingSmall.w),
+                                  StatusBadge(
+                                    label:
+                                        '${totalPercentage.toStringAsFixed(1)}%',
+                                    color: statusColor,
+                                    compact: true,
                                   ),
                                 ],
                               ),
                               SizedBox(height: AppConstants.spacingSmall.h),
                               AppProgressBar(
-                                value: total > 0 ? totalAllocated / total : 0,
-                                color: percentage > 100
-                                    ? colorScheme.error
-                                    : colorScheme.primary,
+                                value: totalPercentage / 100,
+                                color: statusColor,
                               ),
-
-                              // Show total percentage allocated
-                              SizedBox(height: AppConstants.spacingLarge.h),
-
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Total Allocation:',
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      fontSize: AppConstants.textSizeMedium.sp,
-                                      fontWeight: FontWeight.w500,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                  ),
-                                  Builder(builder: (context) {
-                                    final totalPercentage =
-                                        _getTotalAllocatedPercentage();
-                                    final Color textColor =
-                                        totalPercentage > 100
-                                            ? colorScheme.error
-                                            : totalPercentage == 100
-                                                ? appColors.success
-                                                : appColors.warning;
-
-                                    return Text(
-                                      '${totalPercentage.toStringAsFixed(1)}%',
-                                      style: TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        fontSize:
-                                            AppConstants.textSizeMedium.sp,
-                                        fontWeight: FontWeight.bold,
-                                        color: textColor,
-                                      ),
-                                    );
-                                  }),
-                                ],
-                              ),
-                              SizedBox(height: AppConstants.spacingXXSmall.h),
-                              Builder(builder: (context) {
-                                final totalPercentage =
-                                    _getTotalAllocatedPercentage();
-                                final Color progressColor =
-                                    totalPercentage > 100
-                                        ? colorScheme.error
-                                        : totalPercentage == 100
-                                            ? appColors.success
-                                            : appColors.warning;
-
-                                return AppProgressBar(
-                                  value: totalPercentage / 100,
-                                  color: progressColor,
-                                );
-                              }),
                             ],
                           );
                         },
@@ -724,8 +676,8 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                         SizedBox(height: AppConstants.spacingSmall.h),
                         Text(
                           savings > 0
-                              ? 'Available for savings'
-                              : 'No savings available',
+                              ? 'Unallocated savings'
+                              : 'No savings left',
                           style: TextStyle(
                             fontFamily: AppTheme.fontFamily,
                             fontSize: AppConstants.textSizeMedium.sp,
@@ -790,8 +742,8 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Container(
-                              width: 40.w,
-                              height: 40.h,
+                              width: 40.r,
+                              height: 40.r,
                               decoration: BoxDecoration(
                                 color: categoryColor
                                     .withAlpha((255 * AppConstants.opacityOverlay).toInt()),
@@ -977,23 +929,26 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
         ),
       ),
       bottomNavigationBar: Container(
-        padding: AppConstants.screenPadding,
-        margin: EdgeInsets.only(bottom: AppConstants.spacingLarge.h),
         decoration: BoxDecoration(
           color: theme.cardColor,
-          boxShadow: [
-            BoxShadow(
-              color: appColors.shadow.withAlpha((255 * 0.05).toInt()),
-              blurRadius: 10.r,
-              offset: Offset(0, -5.h),
+          border: Border(
+            top: BorderSide(
+              color: theme.dividerColor.withValues(alpha: 0.6),
+              width: 0.75,
             ),
-          ],
+          ),
         ),
-        child: SubmitButton(
-          text: '${AppConstants.saveButtonText} ${AppConstants.setBudgetTitle}',
-          isLoading: _isSubmitting,
-          onPressed: _saveBudget,
-          icon: Icons.save,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: AppConstants.screenPadding,
+            child: SubmitButton(
+              text: 'Save Budget',
+              isLoading: _isSubmitting,
+              onPressed: _saveBudget,
+              icon: Icons.check_rounded,
+            ),
+          ),
         ),
       ),
     );
@@ -1004,8 +959,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
     final confirmed = await DialogUtils.showDeleteConfirmation(
       context,
       title: 'Delete Budget',
-      content:
-          'Are you sure you want to delete this budget? This action cannot be undone.',
+      content: 'Delete this budget? This cannot be undone.',
     );
 
     if (confirmed && mounted) {

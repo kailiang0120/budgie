@@ -9,24 +9,29 @@ class BottomNavBar extends StatelessWidget {
   final int currentIndex;
   final Function(int) onTap;
 
-  /// The width of the space between the middle two nav items (for FAB)
+  /// Width reserved in the center for the docked `+` FAB.
   final double middleSpacing;
 
-  /// [middleSpacing] controls the space between the middle two nav items (default: 56.w)
   const BottomNavBar({
     super.key,
     required this.currentIndex,
     required this.onTap,
-    this.middleSpacing = 35,
+    this.middleSpacing = 52,
   });
 
   @override
   Widget build(BuildContext context) {
     final icons = [
-      Icons.home,
-      Icons.analytics,
-      Icons.flag,
-      Icons.settings,
+      Icons.home_outlined,
+      Icons.analytics_outlined,
+      Icons.flag_outlined,
+      Icons.settings_outlined,
+    ];
+    final activeIcons = [
+      Icons.home_rounded,
+      Icons.analytics_rounded,
+      Icons.flag_rounded,
+      Icons.settings_rounded,
     ];
     final labels = [
       'Home',
@@ -34,8 +39,6 @@ class BottomNavBar extends StatelessWidget {
       'Goals',
       'Settings',
     ];
-
-    // Page routes mapping
     final routes = [
       Routes.home,
       Routes.analytic,
@@ -46,80 +49,82 @@ class BottomNavBar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final appColors = context.appColors;
     final primaryColor = colorScheme.primary;
-    final textColor = colorScheme.onSurface;
     final backgroundColor = appColors.navBarBackground;
-    final shadowColor =
-        appColors.shadow.withAlpha((255 * AppConstants.opacityLow).toInt());
+    final borderColor = appColors.borderSubtle;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return SizedBox(
-      height: 95.h,
+      height: (72.h + bottomInset),
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
-          // Custom painted background with notch
           Positioned.fill(
             child: CustomPaint(
-              painter: _NavBarPainter(backgroundColor, shadowColor),
+              painter: _NavBarPainter(
+                backgroundColor: backgroundColor,
+                borderColor: borderColor,
+              ),
             ),
           ),
-          // Enhanced nav bar icons with smooth animations
           Positioned.fill(
-            bottom: AppConstants
-                .spacingLarge.h, // Adjust bottom position for better centering
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 8.h,
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildNavItem(
+            bottom: bottomInset,
+            child: Padding(
+              padding: EdgeInsets.only(top: 10.h, left: 6.w, right: 6.w),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: _buildNavItem(
                       context,
                       0,
                       currentIndex == 0,
-                      icons[0],
+                      currentIndex == 0 ? activeIcons[0] : icons[0],
                       labels[0],
                       routes[0],
                       primaryColor,
-                      textColor,
+                      appColors.textSecondary,
                     ),
-                    _buildNavItem(
+                  ),
+                  Expanded(
+                    child: _buildNavItem(
                       context,
                       1,
                       currentIndex == 1,
-                      icons[1],
+                      currentIndex == 1 ? activeIcons[1] : icons[1],
                       labels[1],
                       routes[1],
                       primaryColor,
-                      textColor,
+                      appColors.textSecondary,
                     ),
-                    SizedBox(
-                        width: middleSpacing.w), // Adjustable space for FAB
-                    _buildNavItem(
+                  ),
+                  SizedBox(width: middleSpacing.w),
+                  Expanded(
+                    child: _buildNavItem(
                       context,
                       2,
                       currentIndex == 2,
-                      icons[2],
+                      currentIndex == 2 ? activeIcons[2] : icons[2],
                       labels[2],
                       routes[2],
                       primaryColor,
-                      textColor,
+                      appColors.textSecondary,
                     ),
-                    _buildNavItem(
+                  ),
+                  Expanded(
+                    child: _buildNavItem(
                       context,
                       3,
                       currentIndex == 3,
-                      icons[3],
+                      currentIndex == 3 ? activeIcons[3] : icons[3],
                       labels[3],
                       routes[3],
                       primaryColor,
-                      textColor,
+                      appColors.textSecondary,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -135,32 +140,48 @@ class BottomNavBar extends StatelessWidget {
     String label,
     String route,
     Color primaryColor,
-    Color textColor,
+    Color mutedColor,
   ) {
-    return GestureDetector(
-      onTap: () => _handleNavigation(context, index, route),
-      child: AnimatedContainer(
-        duration: AppConstants.animationDurationShort,
-        curve: Curves.easeInOut,
-        padding: EdgeInsets.all(AppConstants.spacingSmall.w),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isSelected
-              ? primaryColor
-                  .withAlpha((255 * AppConstants.opacityOverlay).toInt())
-              : Colors.transparent,
-        ),
-        child: AnimatedScale(
-          scale: isSelected ? 1.1 : 1.0,
-          duration: AppConstants.animationDurationShort,
-          curve: Curves.easeInOut,
-          child: Icon(
-            icon,
-            color: isSelected
-                ? primaryColor
-                : textColor
-                    .withAlpha((255 * AppConstants.opacityMedium).toInt()),
-            size: AppConstants.iconSizeXLarge.sp,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _handleNavigation(context, index, route),
+        borderRadius: BorderRadius.circular(14.r),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 4.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: AppConstants.animationDurationShort,
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? primaryColor.withValues(alpha: 0.12)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999.r),
+                ),
+                child: Icon(
+                  icon,
+                  color: isSelected ? primaryColor : mutedColor,
+                  size: 22.sp,
+                ),
+              ),
+              SizedBox(height: 2.h),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 10.5.sp,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? primaryColor : mutedColor,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -168,87 +189,98 @@ class BottomNavBar extends StatelessWidget {
   }
 
   void _handleNavigation(BuildContext context, int targetIndex, String route) {
-    // Don't navigate if already on the target tab
     if (currentIndex == targetIndex) {
       return;
     }
-
-    // Update the tab index first for immediate visual feedback
     onTap(targetIndex);
-
-    // Choose appropriate transition based on navigation direction and target
-    _navigateWithSmoothTransition(context, targetIndex, route);
-  }
-
-  void _navigateWithSmoothTransition(
-      BuildContext context, int targetIndex, String route) {
-    // Enhanced smooth navigation with potential for custom transitions
-    Navigator.pushReplacementNamed(
-      context,
-      route,
-    );
+    Navigator.pushReplacementNamed(context, route);
   }
 }
 
 class _NavBarPainter extends CustomPainter {
   final Color backgroundColor;
-  final Color shadowColor;
+  final Color borderColor;
 
-  const _NavBarPainter(this.backgroundColor, this.shadowColor);
+  const _NavBarPainter({
+    required this.backgroundColor,
+    required this.borderColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Make background color slightly darker for better contrast
-    final Color navBarColor = HSLColor.fromColor(backgroundColor)
-        .withLightness((HSLColor.fromColor(backgroundColor).lightness - 0.05)
-            .clamp(0.0, 1.0))
-        .toColor();
-
-    final paint = Paint()
-      ..color = navBarColor
+    final fillPaint = Paint()
+      ..color = backgroundColor
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
 
-    final double notchRadius = AppConstants.borderRadiusLarge.r;
+    final borderPaint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..isAntiAlias = true;
+
+    final double notchRadius = 28.r;
     final double notchCenterX = size.width / 2;
     const double notchTop = 0;
-    final double barHeight = size.height;
 
-    final path = Path();
-    path.moveTo(0, notchTop);
-    // Left to notch
-    path.lineTo(
-        notchCenterX - notchRadius - AppConstants.spacingMedium.w, notchTop);
-    // Notch curve
-    path.quadraticBezierTo(
-      notchCenterX - notchRadius,
-      notchTop,
-      notchCenterX - notchRadius * 0.8,
-      notchTop + notchRadius * 0.3,
-    );
-    path.arcToPoint(
-      Offset(notchCenterX + notchRadius * 0.8, notchTop + notchRadius * 0.3),
-      radius: Radius.circular(notchRadius),
-      clockwise: false,
-    );
-    path.quadraticBezierTo(
-      notchCenterX + notchRadius,
-      notchTop,
-      notchCenterX + notchRadius + AppConstants.spacingMedium.w,
-      notchTop,
-    );
-    // Right to end
-    path.lineTo(size.width, notchTop);
-    path.lineTo(size.width, barHeight);
-    path.lineTo(0, barHeight);
-    path.close();
+    final path = Path()
+      ..moveTo(0, notchTop)
+      ..lineTo(notchCenterX - notchRadius - 12.w, notchTop)
+      ..quadraticBezierTo(
+        notchCenterX - notchRadius,
+        notchTop,
+        notchCenterX - notchRadius * 0.78,
+        notchTop + notchRadius * 0.36,
+      )
+      ..arcToPoint(
+        Offset(notchCenterX + notchRadius * 0.78, notchTop + notchRadius * 0.36),
+        radius: Radius.circular(notchRadius),
+        clockwise: false,
+      )
+      ..quadraticBezierTo(
+        notchCenterX + notchRadius,
+        notchTop,
+        notchCenterX + notchRadius + 12.w,
+        notchTop,
+      )
+      ..lineTo(size.width, notchTop)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
 
-    canvas.drawShadow(path, shadowColor, 8.r, true);
-    canvas.drawPath(path, paint);
+    canvas.drawPath(path, fillPaint);
+
+    // Crisp hairline top edge along the bar and notch contour
+    final topBorder = Path()
+      ..moveTo(0, notchTop + 0.5)
+      ..lineTo(notchCenterX - notchRadius - 12.w, notchTop + 0.5)
+      ..quadraticBezierTo(
+        notchCenterX - notchRadius,
+        notchTop + 0.5,
+        notchCenterX - notchRadius * 0.78,
+        notchTop + notchRadius * 0.36 + 0.5,
+      )
+      ..arcToPoint(
+        Offset(
+          notchCenterX + notchRadius * 0.78,
+          notchTop + notchRadius * 0.36 + 0.5,
+        ),
+        radius: Radius.circular(notchRadius),
+        clockwise: false,
+      )
+      ..quadraticBezierTo(
+        notchCenterX + notchRadius,
+        notchTop + 0.5,
+        notchCenterX + notchRadius + 12.w,
+        notchTop + 0.5,
+      )
+      ..lineTo(size.width, notchTop + 0.5);
+
+    canvas.drawPath(topBorder, borderPaint);
   }
 
   @override
   bool shouldRepaint(covariant _NavBarPainter oldDelegate) =>
       oldDelegate.backgroundColor != backgroundColor ||
-      oldDelegate.shadowColor != shadowColor;
+      oldDelegate.borderColor != borderColor;
 }

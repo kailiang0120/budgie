@@ -4,7 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 
-/// Shared rounded progress bar using centralized track & theme colors.
+/// Shared sleek rounded progress bar using centralized track & theme colors.
 class AppProgressBar extends StatelessWidget {
   final double value;
   final Color? color;
@@ -19,8 +19,8 @@ class AppProgressBar extends StatelessWidget {
     this.color,
     this.backgroundColor,
     this.gradient,
-    this.height = 8.0,
-    this.borderRadius = AppConstants.borderRadiusSmall,
+    this.height = 6.0,
+    this.borderRadius = AppConstants.borderRadiusCircular,
   });
 
   @override
@@ -30,34 +30,27 @@ class AppProgressBar extends StatelessWidget {
     final fillColor = color ?? Theme.of(context).colorScheme.primary;
     final radius = BorderRadius.circular(borderRadius.r);
 
-    if (gradient != null) {
-      return ClipRRect(
-        borderRadius: radius,
-        child: Container(
-          height: height.h,
-          width: double.infinity,
-          color: trackColor,
-          child: FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: clamped,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: gradient,
-                borderRadius: radius,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     return ClipRRect(
       borderRadius: radius,
-      child: LinearProgressIndicator(
-        value: clamped,
-        minHeight: height.h,
-        backgroundColor: trackColor,
-        valueColor: AlwaysStoppedAnimation<Color>(fillColor),
+      child: Container(
+        height: height.h,
+        width: double.infinity,
+        color: trackColor,
+        child: clamped <= 0
+            ? const SizedBox.shrink()
+            : AnimatedFractionallySizedBox(
+                duration: AppConstants.animationDurationMedium,
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.centerLeft,
+                widthFactor: clamped,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: gradient == null ? fillColor : null,
+                    gradient: gradient,
+                    borderRadius: radius,
+                  ),
+                ),
+              ),
       ),
     );
   }

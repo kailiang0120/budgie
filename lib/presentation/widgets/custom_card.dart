@@ -16,12 +16,16 @@ class CustomCard extends StatelessWidget {
   final bool showSplash;
   final double? width;
   final double? height;
+  final bool tonal;
+  final bool showBorder;
+  final Color? borderColor;
+  final bool showShadow;
 
   const CustomCard({
     super.key,
     required this.child,
     this.color,
-    this.elevation = AppConstants.elevationStandard,
+    this.elevation = 0,
     this.borderRadius = AppConstants.borderRadiusLarge,
     this.padding,
     this.margin,
@@ -30,66 +34,97 @@ class CustomCard extends StatelessWidget {
     this.showSplash = true,
     this.width,
     this.height,
+    this.tonal = false,
+    this.showBorder = true,
+    this.borderColor,
+    this.showShadow = false,
   });
 
-  EdgeInsetsGeometry get _defaultPadding => AppConstants.containerPaddingLarge;
+  EdgeInsetsGeometry get _defaultPadding => EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingLarge.w,
+        vertical: AppConstants.spacingMedium.h + 2.h,
+      );
+
   EdgeInsetsGeometry get _defaultMargin => AppConstants.cardMarginStandard;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final appColors = context.appColors;
-    final effectiveColor = color ?? theme.cardColor;
     final isDarkMode = theme.brightness == Brightness.dark;
-    final shadowColor = appColors.shadow.withAlpha(
-      (255 * (isDarkMode ? AppConstants.opacityHigh : AppConstants.opacityOverlay))
-          .toInt(),
+
+    final effectiveColor = color ??
+        (tonal
+            ? colorScheme.primary.withValues(alpha: isDarkMode ? 0.08 : 0.05)
+            : theme.cardColor);
+
+    final Border? effectiveBorder = border ??
+        (showBorder
+            ? Border.all(
+                color: borderColor ??
+                    (tonal
+                        ? colorScheme.primary.withValues(alpha: 0.22)
+                        : appColors.borderSubtle),
+                width: 1,
+              )
+            : null);
+
+    final radius = BorderRadius.circular(borderRadius.r);
+
+    final List<BoxShadow>? boxShadow = (showShadow || elevation > 0)
+        ? [
+            BoxShadow(
+              color: appColors.shadow.withValues(
+                alpha: isDarkMode ? 0.20 : 0.05,
+              ),
+              blurRadius: (elevation > 0 ? elevation * 3 : 8).r,
+              offset: Offset(0, (elevation > 0 ? elevation : 2).h),
+            ),
+          ]
+        : null;
+
+    final Widget content = Padding(
+      padding: padding ?? _defaultPadding,
+      child: child,
     );
 
-    final card = Container(
+    final Widget surface = Container(
       width: width?.w,
       height: height?.h,
       margin: margin ?? _defaultMargin,
       decoration: BoxDecoration(
         color: effectiveColor,
-        borderRadius: BorderRadius.circular(borderRadius.r),
-        border: border,
-        boxShadow: elevation > 0
-            ? [
-                BoxShadow(
-                  color: shadowColor,
-                  blurRadius: (elevation * 2).r,
-                  offset: Offset(0, elevation.h),
+        borderRadius: radius,
+        border: effectiveBorder,
+        boxShadow: boxShadow,
+      ),
+      child: onTap != null && showSplash
+          ? ClipRRect(
+              borderRadius: radius,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: radius,
+                  child: content,
                 ),
-              ]
-            : null,
-      ),
-      child: Padding(
-        padding: padding ?? _defaultPadding,
-        child: child,
-      ),
+              ),
+            )
+          : content,
     );
 
-    if (onTap == null) {
-      return card;
+    if (onTap != null && !showSplash) {
+      return GestureDetector(
+        onTap: onTap,
+        child: surface,
+      );
     }
 
-    return showSplash
-        ? Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(borderRadius.r),
-              child: card,
-            ),
-          )
-        : GestureDetector(
-            onTap: onTap,
-            child: card,
-          );
+    return surface;
   }
 
-  /// Create a card with a title (and optional leading icon + trailing action)
+  /// Create a card with a clean fintech header (tinted icon badge + title + optional trailing).
   factory CustomCard.withTitle({
     Key? key,
     required String title,
@@ -107,11 +142,15 @@ class CustomCard extends StatelessWidget {
     bool showSplash = true,
     double? width,
     double? height,
+    bool tonal = false,
+    bool showBorder = true,
+    Color? borderColor,
+    bool showShadow = false,
   }) {
     return CustomCard(
       key: key,
       color: color,
-      elevation: elevation ?? AppConstants.elevationStandard,
+      elevation: elevation ?? 0,
       borderRadius: borderRadius ?? AppConstants.borderRadiusLarge,
       padding: padding,
       margin: margin,
@@ -120,9 +159,14 @@ class CustomCard extends StatelessWidget {
       showSplash: showSplash,
       width: width,
       height: height,
+      tonal: tonal,
+      showBorder: showBorder,
+      borderColor: borderColor,
+      showShadow: showShadow,
       child: Builder(builder: (context) {
         final theme = Theme.of(context);
         final colorScheme = theme.colorScheme;
+        final resolvedIconColor = iconColor ?? colorScheme.primary;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,20 +174,29 @@ class CustomCard extends StatelessWidget {
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(
-                    icon,
-                    color: iconColor ?? colorScheme.primary,
-                    size: AppConstants.iconSizeMedium.sp,
+                  Container(
+                    width: 32.r,
+                    height: 32.r,
+                    decoration: BoxDecoration(
+                      color: resolvedIconColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: resolvedIconColor,
+                      size: 18.sp,
+                    ),
                   ),
-                  SizedBox(width: AppConstants.spacingSmall.w),
+                  SizedBox(width: AppConstants.spacingMedium.w),
                 ],
                 Expanded(
                   child: Text(
                     title,
                     style: TextStyle(
                       fontFamily: AppTheme.fontFamily,
-                      fontSize: AppConstants.textSizeXLarge.sp,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 15.5.sp,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.1,
                       color: colorScheme.onSurface,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -163,7 +216,7 @@ class CustomCard extends StatelessWidget {
     );
   }
 
-  /// Create a card with an action button
+  /// Create a card with an action button.
   factory CustomCard.withAction({
     Key? key,
     required Widget child,
@@ -184,7 +237,7 @@ class CustomCard extends StatelessWidget {
     return CustomCard(
       key: key,
       color: color,
-      elevation: elevation ?? AppConstants.elevationStandard,
+      elevation: elevation ?? 0,
       borderRadius: borderRadius ?? AppConstants.borderRadiusLarge,
       padding: padding,
       margin: margin,
@@ -198,13 +251,13 @@ class CustomCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             child,
-            SizedBox(height: AppConstants.spacingLarge.h),
+            SizedBox(height: AppConstants.spacingMedium.h),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 onPressed: onActionPressed,
                 icon: Icon(
-                  actionIcon ?? Icons.arrow_forward,
+                  actionIcon ?? Icons.arrow_forward_rounded,
                   size: AppConstants.iconSizeSmall.sp,
                 ),
                 label: Text(actionText),

@@ -191,7 +191,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
         ),
         centerTitle: true,
         bottom: PreferredSize(
-          preferredSize: Size.fromHeight(60.h),
+          preferredSize: Size.fromHeight(56.h),
           child: Column(
             children: [
               Padding(
@@ -201,17 +201,21 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
                   children: [
                     Text(
                       'Step ${_currentStep + 1} of $_totalSteps',
-                      style: TextStyle(
-                        fontSize: AppConstants.textSizeSmall.sp,
-                        color: appColors.textSecondary,
+                      style: AppTheme.tabular(
+                        TextStyle(
+                          fontSize: AppConstants.textSizeSmall.sp,
+                          color: appColors.textSecondary,
+                        ),
                       ),
                     ),
                     Text(
                       '${((_currentStep + 1) / _totalSteps * 100).round()}% Complete',
-                      style: TextStyle(
-                        fontSize: AppConstants.textSizeSmall.sp,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.primary,
+                      style: AppTheme.tabular(
+                        TextStyle(
+                          fontSize: AppConstants.textSizeSmall.sp,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
                   ],
@@ -227,6 +231,11 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
                 ),
               ),
               SizedBox(height: AppConstants.spacingMedium.h),
+              Divider(
+                height: 0.75,
+                thickness: 0.75,
+                color: theme.dividerColor.withValues(alpha: 0.6),
+              ),
             ],
           ),
         ),
@@ -313,8 +322,8 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildStepHeader(
-            'Income & Financial Profile',
-            'Tell us about your income and financial situation',
+            'Income & Risk',
+            'Income and risk comfort',
             Icons.trending_up_rounded,
           ),
           SizedBox(height: AppConstants.spacingXLarge.h),
@@ -323,7 +332,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             icon: Icons.work_rounded,
             value: _selectedIncomeStability,
             items: IncomeStability.values,
-            labelText: 'How stable is your income?',
+            labelText: 'Income stability',
             description: _selectedIncomeStability.description,
             onChanged: (v) => setState(() => _selectedIncomeStability = v),
             itemLabelBuilder: (item) => item.displayName,
@@ -334,7 +343,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             icon: Icons.priority_high_rounded,
             value: _selectedFinancialPriority,
             items: FinancialPriority.values,
-            labelText: 'What is your current financial priority?',
+            labelText: 'Financial priority',
             description: _selectedFinancialPriority.description,
             onChanged: (v) => setState(() => _selectedFinancialPriority = v),
             itemLabelBuilder: (item) => item.displayName,
@@ -345,7 +354,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             icon: Icons.savings_rounded,
             value: _selectedSavingHabit,
             items: SavingHabit.values,
-            labelText: 'How often do you save?',
+            labelText: 'Saving frequency',
             description: _selectedSavingHabit.description,
             onChanged: (v) => setState(() => _selectedSavingHabit = v),
             itemLabelBuilder: (item) => item.displayName,
@@ -357,7 +366,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             accentColor: appColors.warning,
             value: _selectedFinancialStressLevel,
             items: FinancialStressLevel.values,
-            labelText: 'How stressed do you feel about your finances?',
+            labelText: 'Financial stress',
             description: _selectedFinancialStressLevel.description,
             onChanged: (v) =>
                 setState(() => _selectedFinancialStressLevel = v),
@@ -369,7 +378,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             icon: Icons.work_rounded,
             value: _selectedOccupation,
             items: Occupation.values,
-            labelText: 'What is your current occupation?',
+            labelText: 'Occupation',
             description: _selectedOccupation.description,
             onChanged: (v) => setState(() => _selectedOccupation = v),
             itemLabelBuilder: (item) => item.displayName,
@@ -381,7 +390,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             accentColor: appColors.warning,
             value: _selectedRiskAppetite,
             items: RiskAppetite.values,
-            labelText: 'Your comfort level with financial risk',
+            labelText: 'Risk comfort',
             description: _selectedRiskAppetite.description,
             onChanged: (v) => setState(() => _selectedRiskAppetite = v),
             itemLabelBuilder: (item) => item.displayName,
@@ -398,8 +407,8 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildStepHeader(
-            'Spending Behavior',
-            'Tell us about your spending habits and mentality',
+            'Spending Style',
+            'Your everyday spending habits',
             Icons.shopping_cart_rounded,
           ),
           SizedBox(height: AppConstants.spacingXLarge.h),
@@ -408,7 +417,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             icon: Icons.psychology_rounded,
             value: _selectedSpendingMentality,
             items: SpendingMentality.values,
-            labelText: 'How would you describe your spending style?',
+            labelText: 'Spending style',
             description: _selectedSpendingMentality.description,
             onChanged: (v) => setState(() => _selectedSpendingMentality = v),
             itemLabelBuilder: (item) => item.displayName,
@@ -428,8 +437,8 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildStepHeader(
-            'Financial Literacy & Data Consent',
-            'Help us personalize your experience and protect your privacy',
+            'Knowledge & Privacy',
+            'Personalization and consent',
             Icons.psychology_rounded,
           ),
           SizedBox(height: AppConstants.spacingXLarge.h),
@@ -438,7 +447,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
             icon: Icons.school_rounded,
             value: _selectedFinancialLiteracy,
             items: FinancialLiteracyLevel.values,
-            labelText: 'How would you rate your financial knowledge?',
+            labelText: 'Knowledge level',
             description: _selectedFinancialLiteracy.description,
             onChanged: (v) => setState(() => _selectedFinancialLiteracy = v),
             itemLabelBuilder: (item) => item.displayName,
@@ -460,7 +469,7 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
                         AppConstants.borderRadiusMedium.r),
                   ),
                   child: Text(
-                    'We collect your financial data to provide personalized insights and recommendations. Your data is encrypted, never sold to third parties, and you can delete it anytime. By continuing, you consent to our data collection and usage practices.',
+                    'Your data is encrypted, never sold, and used only for personalized insights. You can delete it anytime.',
                     style: TextStyle(
                       fontSize: AppConstants.textSizeSmall.sp,
                       color: appColors.textSecondary,
@@ -469,8 +478,9 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
                 ),
                 SizedBox(height: AppConstants.spacingMedium.h),
                 CheckboxListTile(
+                  controlAffinity: ListTileControlAffinity.leading,
                   title: Text(
-                    'I agree to the data usage policy and consent to data collection',
+                    'I consent to data collection for insights',
                     style: TextStyle(
                       fontSize: AppConstants.textSizeMedium.sp,
                       fontWeight: FontWeight.w500,
@@ -500,12 +510,13 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
     return Row(
       children: [
         Container(
-          padding: AppConstants.containerPaddingMedium,
+          width: 44.r,
+          height: 44.r,
           decoration: BoxDecoration(
-            color:
-                colorScheme.primary.withValues(alpha: AppConstants.opacityOverlay),
+            color: colorScheme.primary
+                .withValues(alpha: AppConstants.opacityOverlay),
             borderRadius:
-                BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+                BorderRadius.circular(AppConstants.borderRadiusMedium.r),
           ),
           child: Icon(
             icon,
@@ -542,44 +553,47 @@ class _FinancialProfileScreenState extends State<FinancialProfileScreen> {
 
   Widget _buildNavigationButtons() {
     final theme = Theme.of(context);
-    final appColors = context.appColors;
 
     return Container(
-      padding: AppConstants.screenPadding,
       decoration: BoxDecoration(
         color: theme.cardColor,
-        boxShadow: [
-          BoxShadow(
-            color: appColors.shadow.withValues(alpha: AppConstants.opacityOverlay),
-            blurRadius: 10.r,
-            offset: Offset(0, -5.h),
+        border: Border(
+          top: BorderSide(
+            color: theme.dividerColor.withValues(alpha: 0.6),
+            width: 0.75,
           ),
-        ],
+        ),
       ),
-      child: Row(
-        children: [
-          if (_currentStep > 0) ...[
-            Expanded(
-              child: SubmitButton.outlined(
-                text: 'Previous',
-                onPressed: _previousStep,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: AppConstants.screenPadding,
+          child: Row(
+            children: [
+              if (_currentStep > 0) ...[
+                Expanded(
+                  child: SubmitButton.outlined(
+                    text: 'Back',
+                    onPressed: _previousStep,
+                  ),
+                ),
+                SizedBox(width: AppConstants.spacingMedium.w),
+              ],
+              Expanded(
+                flex: _currentStep == 0 ? 1 : 2,
+                child: SubmitButton(
+                  text: _currentStep == _totalSteps - 1 ? 'Save' : 'Next',
+                  isLoading: _isSubmitting,
+                  onPressed:
+                      _currentStep == _totalSteps - 1 ? _saveProfile : _nextStep,
+                  icon: _currentStep == _totalSteps - 1
+                      ? Icons.check_rounded
+                      : Icons.arrow_forward_rounded,
+                ),
               ),
-            ),
-            SizedBox(width: AppConstants.spacingMedium.w),
-          ],
-          Expanded(
-            flex: _currentStep == 0 ? 1 : 2,
-            child: SubmitButton(
-              text: _currentStep == _totalSteps - 1 ? 'Save Profile' : 'Next',
-              isLoading: _isSubmitting,
-              onPressed:
-                  _currentStep == _totalSteps - 1 ? _saveProfile : _nextStep,
-              icon: _currentStep == _totalSteps - 1
-                  ? Icons.save
-                  : Icons.arrow_forward,
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

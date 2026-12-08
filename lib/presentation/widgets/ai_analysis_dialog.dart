@@ -3,8 +3,11 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/foundation.dart'; // Added for kDebugMode
 
+import '../../data/infrastructure/services/settings_service.dart';
+import '../../di/injection_container.dart' as di;
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
+import '../utils/currency_formatter.dart';
 import '../utils/snackbar_utils.dart';
 import '../viewmodels/analysis_viewmodel.dart';
 import 'app_progress_bar.dart';
@@ -121,10 +124,14 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dialogBg = DialogTheme.of(context).backgroundColor ??
+        theme.colorScheme.surface;
+
     return Dialog(
       insetPadding: EdgeInsets.all(AppConstants.spacingLarge.w),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+        borderRadius: BorderRadius.circular(20.r),
       ),
       child: Container(
         width: MediaQuery.of(context).size.width * 0.95,
@@ -133,10 +140,8 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           minHeight: MediaQuery.of(context).size.height * 0.6,
         ),
         decoration: BoxDecoration(
-          color: (DialogTheme.of(context).backgroundColor ??
-                  Theme.of(context).colorScheme.surface)
-              .withValues(alpha: 1),
-          borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+          color: dialogBg,
+          borderRadius: BorderRadius.circular(20.r),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -152,8 +157,8 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
-                    color: Theme.of(context).dividerColor,
-                    width: 1.w,
+                    color: theme.dividerColor.withValues(alpha: 0.6),
+                    width: 0.75,
                   ),
                 ),
               ),
@@ -162,7 +167,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _buildHeader(),
-                  SizedBox(height: AppConstants.spacingMedium.h),
+                  SizedBox(height: AppConstants.spacingSmall.h),
                   _buildSubtitle(),
                 ],
               ),
@@ -170,7 +175,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
             // Main Content Section
             Expanded(
-              child: Container(
+              child: Padding(
                 padding: EdgeInsets.all(AppConstants.spacingLarge.w),
                 child: Consumer<AnalysisViewModel>(
                   builder: (context, analysisViewModel, child) {
@@ -186,8 +191,8 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
               decoration: BoxDecoration(
                 border: Border(
                   top: BorderSide(
-                    color: Theme.of(context).dividerColor,
-                    width: 1.w,
+                    color: theme.dividerColor.withValues(alpha: 0.6),
+                    width: 0.75,
                   ),
                 ),
               ),
@@ -205,22 +210,25 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   /// Build dialog header
   Widget _buildHeader() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Row(
       children: [
         Expanded(
           child: Row(
             children: [
               Container(
-                padding: EdgeInsets.all(AppConstants.spacingSmall.w),
+                width: 36.r,
+                height: 36.r,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withAlpha(30),
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.borderRadiusSmall.r),
+                  color: colorScheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10.r),
                 ),
                 child: Icon(
                   Icons.psychology_outlined,
                   size: AppConstants.iconSizeMedium.sp,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: colorScheme.primary,
                 ),
               ),
               SizedBox(width: AppConstants.spacingMedium.w),
@@ -229,8 +237,8 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                   'AI Financial Analysis',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeXLarge.sp,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).textTheme.titleLarge?.color,
+                    fontWeight: FontWeight.w700,
+                    color: theme.textTheme.titleLarge?.color,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -238,18 +246,19 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             ],
           ),
         ),
-        SizedBox(width: AppConstants.spacingMedium.w),
+        SizedBox(width: AppConstants.spacingSmall.w),
         IconButton(
           onPressed: () => Navigator.of(context).pop(),
           icon: Icon(
-            Icons.close,
+            Icons.close_rounded,
             size: AppConstants.iconSizeMedium.sp,
-            color: Theme.of(context).iconTheme.color,
+            color: colorScheme.onSurface,
           ),
           style: IconButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.surface,
-            padding: EdgeInsets.all(AppConstants.spacingSmall.w),
-            minimumSize: Size(44.w, 44.h),
+            backgroundColor: colorScheme.surfaceContainerHighest
+                .withValues(alpha: 0.6),
+            fixedSize: Size(40.r, 40.r),
+            padding: EdgeInsets.zero,
           ),
         ),
       ],
@@ -259,7 +268,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
   /// Build subtitle
   Widget _buildSubtitle() {
     return Text(
-      'Get personalized insights about your spending behavior and budget optimization recommendations.',
+      'Spending insights & budget tips',
       style: TextStyle(
         fontSize: AppConstants.textSizeMedium.sp,
         color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -313,7 +322,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             ),
             SizedBox(height: AppConstants.spacingXLarge.h),
             Text(
-              'Ready to Analyze Your Finances',
+              'Ready to Analyze',
               style: TextStyle(
                 fontSize: AppConstants.textSizeXLarge.sp,
                 fontWeight: FontWeight.bold,
@@ -326,7 +335,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
               padding:
                   EdgeInsets.symmetric(horizontal: AppConstants.spacingLarge.w),
               child: Text(
-                'Our AI will analyze your spending patterns, budget utilization, and provide personalized recommendations to optimize your financial health.',
+                'Review spending patterns and budget tips.',
                 style: TextStyle(
                   fontSize: AppConstants.textSizeMedium.sp,
                   color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -379,7 +388,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                     ),
                     SizedBox(height: AppConstants.spacingXSmall.h),
                     Text(
-                      'Showing your latest financial analysis. Run a new analysis to get updated insights.',
+                      'Showing latest results. Refresh for new insights.',
                       style: TextStyle(
                         fontSize: AppConstants.textSizeSmall.sp,
                         color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -409,17 +418,14 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
         'Please wait while we analyze your financial information...';
 
     if (analysisViewModel.isCheckingHealth) {
-      title = 'Connecting to AI Services';
-      description =
-          'Verifying that our AI analysis services are available and ready to process your data.';
+      title = 'Connecting';
+      description = 'Checking AI service...';
     } else if (analysisViewModel.isAnalyzing) {
-      title = 'Analyzing Spending Patterns';
-      description =
-          'Our AI is examining your spending behavior, budget utilization, and financial habits.';
+      title = 'Analyzing Spending';
+      description = 'Analyzing your spending...';
     } else if (analysisViewModel.isReallocating) {
-      title = 'Generating Smart Recommendations';
-      description =
-          'Creating personalized budget optimization suggestions based on your financial data.';
+      title = 'Optimizing Budget';
+      description = 'Preparing budget tips...';
     }
 
     return Center(
@@ -521,7 +527,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
               SizedBox(width: AppConstants.spacingMedium.w),
               Expanded(
                 child: Text(
-                  'Analysis completed successfully! Review your personalized insights below.',
+                  'Analysis complete.',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeMedium.sp,
                     color: appColors.success,
@@ -543,6 +549,12 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
     );
   }
 
+  String _resolveCurrency() {
+    return di.sl.isRegistered<SettingsService>()
+        ? di.sl<SettingsService>().currency
+        : 'MYR';
+  }
+
   /// Build analysis results content with tabs
   Widget _buildAnalysisResultsContent(AnalysisViewModel analysisViewModel) {
     // Return loading state if TabController is not initialized
@@ -552,92 +564,69 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
       );
     }
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Column(
       children: [
-        // Custom tab bar
+        // Segmented pill toggle
         Container(
+          padding: EdgeInsets.all(3.r),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius:
-                BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-            border: Border.all(
-              color: Theme.of(context).dividerColor,
-              width: 1.w,
-            ),
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14.r),
           ),
           child: TabBar(
             controller: _tabController!,
-            labelColor: Theme.of(context).colorScheme.onPrimary,
-            unselectedLabelColor: Theme.of(context).textTheme.bodyMedium?.color,
+            labelColor: colorScheme.onPrimary,
+            unselectedLabelColor: theme.textTheme.bodyMedium?.color,
             indicator: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              borderRadius:
-                  BorderRadius.circular(AppConstants.borderRadiusMedium.r),
-              boxShadow: [
-                BoxShadow(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.3),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: colorScheme.primary,
+              borderRadius: BorderRadius.circular(11.r),
             ),
             indicatorSize: TabBarIndicatorSize.tab,
-            indicatorPadding: EdgeInsets.all(AppConstants.spacingXSmall.w),
             dividerColor: Colors.transparent,
             labelStyle: TextStyle(
-              fontSize: AppConstants.textSizeMedium.sp,
+              fontSize: AppConstants.textSizeSmall.sp,
               fontWeight: FontWeight.w600,
             ),
             unselectedLabelStyle: TextStyle(
-              fontSize: AppConstants.textSizeMedium.sp,
+              fontSize: AppConstants.textSizeSmall.sp,
               fontWeight: FontWeight.w500,
             ),
             tabs: [
               Tab(
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingMedium.w,
-                    vertical: AppConstants.spacingSmall.h,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.analytics_outlined,
-                          size: AppConstants.iconSizeSmall.sp),
-                      SizedBox(width: AppConstants.spacingSmall.w),
-                      const Flexible(
-                        child: Text(
-                          'Spending Analysis',
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                height: 38.h,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.analytics_outlined,
+                        size: AppConstants.iconSizeSmall.sp),
+                    SizedBox(width: AppConstants.spacingXSmall.w),
+                    const Flexible(
+                      child: Text(
+                        'Spending',
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
               Tab(
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingMedium.w,
-                    vertical: AppConstants.spacingSmall.h,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.swap_horiz,
-                          size: AppConstants.iconSizeSmall.sp),
-                      SizedBox(width: AppConstants.spacingSmall.w),
-                      const Flexible(
-                        child: Text(
-                          'Budget Reallocation',
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                height: 38.h,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.swap_horiz_rounded,
+                        size: AppConstants.iconSizeSmall.sp),
+                    SizedBox(width: AppConstants.spacingXSmall.w),
+                    const Flexible(
+                      child: Text(
+                        'Reallocation',
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -679,9 +668,8 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
     return EmptyStateWidget(
       icon: Icons.trending_up,
       iconColor: Theme.of(context).colorScheme.primary,
-      title: 'No Budget Reallocation Needed',
-      subtitle:
-          'Your current budget allocation appears to be well-optimized. No reallocation suggestions are available at this time.',
+      title: 'No Changes Needed',
+      subtitle: 'Your budget is well balanced.',
     );
   }
 
@@ -742,7 +730,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Based on your spending patterns, here are some budget adjustments that could help optimize your financial allocation:',
+                  'Suggested budget adjustments:',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeMedium.sp,
                     color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -823,51 +811,49 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
     required IconData icon,
     required Widget child,
   }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
+        color: theme.cardColor,
         border: Border.all(
-          color: Theme.of(context).dividerColor,
-          width: 1.w,
+          color: theme.dividerColor.withValues(alpha: 0.65),
+          width: 1,
         ),
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusMedium.r),
+        borderRadius: BorderRadius.circular(14.r),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section header
-          Container(
+          Padding(
             padding: AppConstants.containerPaddingMedium,
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(AppConstants.borderRadiusMedium.r),
-                topRight: Radius.circular(AppConstants.borderRadiusMedium.r),
-              ),
-            ),
             child: Row(
               children: [
                 Icon(
                   icon,
                   size: AppConstants.iconSizeMedium.sp,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: colorScheme.primary,
                 ),
-                SizedBox(width: AppConstants.spacingMedium.w),
+                SizedBox(width: AppConstants.spacingSmall.w),
                 Text(
                   title,
                   style: TextStyle(
                     fontSize: AppConstants.textSizeLarge.sp,
                     fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.titleMedium?.color,
+                    color: theme.textTheme.titleMedium?.color,
                   ),
                 ),
               ],
             ),
           ),
-
-          // Section content
-          Container(
-            width: double.infinity,
+          Divider(
+            height: 1,
+            thickness: 0.75,
+            color: theme.dividerColor.withValues(alpha: 0.5),
+          ),
+          Padding(
             padding: AppConstants.containerPaddingMedium,
             child: child,
           ),
@@ -885,8 +871,8 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
         children: [
           Container(
             margin: EdgeInsets.only(top: 6.h),
-            width: 6.w,
-            height: 6.h,
+            width: 6.r,
+            height: 6.r,
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primary,
               shape: BoxShape.circle,
@@ -911,16 +897,18 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
   /// Build category item
   Widget _buildCategoryItem(dynamic categoryInsight) {
     final statusColor = _getStatusColor(categoryInsight.status);
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final currency = _resolveCurrency();
+    final spent = (categoryInsight.spentAmount as num?)?.toDouble() ?? 0.0;
+    final budget = (categoryInsight.budgetAmount as num?)?.toDouble() ?? 0.0;
 
     return Container(
       margin: EdgeInsets.only(bottom: AppConstants.spacingMedium.h),
       padding: AppConstants.containerPaddingMedium,
       decoration: BoxDecoration(
-        color: Theme.of(context)
-            .cardColor
-            .withAlpha((255 * AppConstants.opacityLow).toInt()),
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusSmall.r),
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12.r),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -934,31 +922,32 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                   style: TextStyle(
                     fontSize: AppConstants.textSizeMedium.sp,
                     fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.titleMedium?.color,
+                    color: theme.textTheme.titleMedium?.color,
                   ),
                 ),
               ),
               StatusBadge(
                 label: categoryInsight.status ?? 'Unknown',
-                color: colorScheme.onPrimary,
-                backgroundColor: statusColor,
+                color: statusColor,
                 compact: true,
               ),
             ],
           ),
           SizedBox(height: AppConstants.spacingSmall.h),
           Text(
-            'Spent: ${categoryInsight.spentAmount?.toStringAsFixed(2) ?? '0.00'} / Budget: ${categoryInsight.budgetAmount?.toStringAsFixed(2) ?? '0.00'}',
-            style: TextStyle(
-              fontSize: AppConstants.textSizeSmall.sp,
-              color: Theme.of(context).textTheme.bodyMedium?.color,
+            'Spent: ${CurrencyFormatter.formatAmount(spent, currency)} / Budget: ${CurrencyFormatter.formatAmount(budget, currency)}',
+            style: AppTheme.tabular(
+              TextStyle(
+                fontSize: AppConstants.textSizeSmall.sp,
+                color: theme.textTheme.bodyMedium?.color,
+              ),
             ),
           ),
           SizedBox(height: AppConstants.spacingSmall.h),
           AppProgressBar(
             value: (categoryInsight.utilizationRate ?? 0.0) / 100,
             color: statusColor,
-            backgroundColor: Theme.of(context).dividerColor,
+            backgroundColor: theme.dividerColor.withValues(alpha: 0.4),
             height: 6.0,
           ),
           SizedBox(height: AppConstants.spacingSmall.h),
@@ -966,8 +955,8 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             categoryInsight.insight ?? 'No insight available',
             style: TextStyle(
               fontSize: AppConstants.textSizeSmall.sp,
-              color: Theme.of(context).textTheme.bodyMedium?.color,
-              height: 1.3,
+              color: theme.textTheme.bodyMedium?.color,
+              height: 1.35,
             ),
           ),
         ],
@@ -983,20 +972,14 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
       margin: EdgeInsets.only(bottom: AppConstants.spacingMedium.h),
       padding: AppConstants.containerPaddingMedium,
       decoration: BoxDecoration(
-        color: appColors.success
-            .withAlpha((255 * AppConstants.opacityLow).toInt()),
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusSmall.r),
-        border: Border.all(
-          color: appColors.success
-              .withAlpha((255 * AppConstants.opacityMedium).toInt()),
-          width: 1.w,
-        ),
+        color: appColors.success.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12.r),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            Icons.check_circle_outline,
+            Icons.check_circle_outline_rounded,
             size: AppConstants.iconSizeSmall.sp,
             color: appColors.success,
           ),
@@ -1018,25 +1001,22 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
 
   /// Build budget reallocation suggestion item
   Widget _buildSuggestionItem(dynamic suggestion) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final appColors = context.appColors;
+    final currency = _resolveCurrency();
+    final amount = (suggestion.amount as num?)?.toDouble() ?? 0.0;
+    final criticalityColor = _getCriticalityColor(suggestion.criticality);
 
     return Container(
-      margin: EdgeInsets.only(bottom: AppConstants.spacingLarge.h),
+      margin: EdgeInsets.only(bottom: AppConstants.spacingMedium.h),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(14.r),
         border: Border.all(
-          color: Theme.of(context).dividerColor,
-          width: 1.w,
+          color: theme.dividerColor.withValues(alpha: 0.65),
+          width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).shadowColor.withAlpha(30),
-            blurRadius: 8.r,
-            offset: Offset(0, 2.h),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1045,10 +1025,10 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           Container(
             padding: AppConstants.containerPaddingMedium,
             decoration: BoxDecoration(
-              color: colorScheme.primary.withAlpha(15),
+              color: colorScheme.primary.withValues(alpha: 0.06),
               borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(AppConstants.borderRadiusLarge.r),
-                topRight: Radius.circular(AppConstants.borderRadiusLarge.r),
+                topLeft: Radius.circular(13.r),
+                topRight: Radius.circular(13.r),
               ),
             ),
             child: Row(
@@ -1058,28 +1038,30 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Amount',
+                      'Suggested Transfer',
                       style: TextStyle(
-                        fontSize: AppConstants.textSizeSmall.sp,
-                        color: Theme.of(context).textTheme.bodyMedium?.color,
+                        fontSize: AppConstants.textSizeXSmall.sp,
+                        color: appColors.textSecondary,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    SizedBox(height: AppConstants.spacingSmall.h),
+                    SizedBox(height: 2.h),
                     Text(
-                      'RM ${suggestion.amount?.toStringAsFixed(2) ?? '0.00'}',
-                      style: TextStyle(
-                        fontSize: AppConstants.textSizeXLarge.sp,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
+                      CurrencyFormatter.formatAmount(amount, currency),
+                      style: AppTheme.tabular(
+                        TextStyle(
+                          fontSize: AppConstants.textSizeXLarge.sp,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 StatusBadge(
                   label: suggestion.criticality?.toUpperCase() ?? 'MEDIUM',
-                  color: colorScheme.onPrimary,
-                  backgroundColor: _getCriticalityColor(suggestion.criticality),
+                  color: criticalityColor,
+                  compact: true,
                 ),
               ],
             ),
@@ -1093,19 +1075,13 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                 // Transfer visualization
                 Row(
                   children: [
-                    // From category
                     Expanded(
                       child: Container(
                         padding: AppConstants.containerPaddingMedium,
                         decoration: BoxDecoration(
-                          color: colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusMedium.r),
-                          border: Border.all(
-                            color: colorScheme.error.withAlpha(
-                                (255 * AppConstants.opacityMedium).toInt()),
-                            width: 1.w,
-                          ),
+                          color: colorScheme.errorContainer
+                              .withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(12.r),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1113,56 +1089,48 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                             Text(
                               'From',
                               style: TextStyle(
-                                fontSize: AppConstants.textSizeMedium.sp,
+                                fontSize: AppConstants.textSizeXSmall.sp,
                                 color: colorScheme.error,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            SizedBox(height: AppConstants.spacingSmall.h),
+                            SizedBox(height: 2.h),
                             Text(
                               suggestion.fromCategory ?? 'Unknown',
                               style: TextStyle(
                                 fontSize: AppConstants.textSizeMedium.sp,
                                 color: colorScheme.onErrorContainer,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-
-                    // Enhanced arrow
                     Padding(
                       padding: EdgeInsets.symmetric(
-                          horizontal: AppConstants.spacingMedium.w),
+                          horizontal: AppConstants.spacingSmall.w),
                       child: Container(
-                        padding: EdgeInsets.all(AppConstants.spacingSmall.w),
+                        width: 28.r,
+                        height: 28.r,
                         decoration: BoxDecoration(
-                          color: colorScheme.primary,
+                          color: colorScheme.primary.withValues(alpha: 0.14),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          Icons.arrow_forward,
-                          color: colorScheme.onPrimary,
+                          Icons.arrow_forward_rounded,
+                          color: colorScheme.primary,
                           size: AppConstants.iconSizeSmall.sp,
                         ),
                       ),
                     ),
-
-                    // To category
                     Expanded(
                       child: Container(
                         padding: AppConstants.containerPaddingMedium,
                         decoration: BoxDecoration(
-                          color: appColors.successContainer,
-                          borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusMedium.r),
-                          border: Border.all(
-                            color: appColors.success.withAlpha(
-                                (255 * AppConstants.opacityMedium).toInt()),
-                            width: 1.w,
-                          ),
+                          color: appColors.successContainer
+                              .withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(12.r),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1170,18 +1138,18 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                             Text(
                               'To',
                               style: TextStyle(
-                                fontSize: AppConstants.textSizeMedium.sp,
+                                fontSize: AppConstants.textSizeXSmall.sp,
                                 color: appColors.success,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            SizedBox(height: AppConstants.spacingSmall.h),
+                            SizedBox(height: 2.h),
                             Text(
                               suggestion.toCategory ?? 'Unknown',
                               style: TextStyle(
                                 fontSize: AppConstants.textSizeMedium.sp,
                                 color: appColors.onSuccessContainer,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -1191,20 +1159,15 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                   ],
                 ),
 
-                SizedBox(height: AppConstants.spacingLarge.h),
+                SizedBox(height: AppConstants.spacingMedium.h),
 
-                // Reason section
+                // Reason section (tonal, no nested border)
                 Container(
                   width: double.infinity,
                   padding: AppConstants.containerPaddingMedium,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(
-                        AppConstants.borderRadiusMedium.r),
-                    border: Border.all(
-                      color: Theme.of(context).dividerColor,
-                      width: 1.w,
-                    ),
+                    color: colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(12.r),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1212,7 +1175,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                       Row(
                         children: [
                           Icon(
-                            Icons.info_outline,
+                            Icons.info_outline_rounded,
                             size: AppConstants.iconSizeSmall.sp,
                             color: colorScheme.primary,
                           ),
@@ -1220,20 +1183,20 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
                           Text(
                             'Reason',
                             style: TextStyle(
-                              fontSize: AppConstants.textSizeMedium.sp,
+                              fontSize: AppConstants.textSizeSmall.sp,
                               color: colorScheme.primary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
-                      SizedBox(height: AppConstants.spacingMedium.h),
+                      SizedBox(height: AppConstants.spacingXSmall.h),
                       Text(
                         suggestion.reason ?? 'No reason provided',
                         style: TextStyle(
                           fontSize: AppConstants.textSizeMedium.sp,
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
-                          height: 1.5,
+                          color: theme.textTheme.bodyMedium?.color,
+                          height: 1.45,
                         ),
                       ),
                     ],
@@ -1304,7 +1267,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
     }
 
     if (_hasLoadedPreviousAnalysis && !_isAnalysisStarted) {
-      return _buildPreviousAnalysisActions(analysisViewModel);
+      return _buildResultsActions(analysisViewModel);
     }
 
     if (analysisViewModel.isLoading) {
@@ -1316,7 +1279,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
     }
 
     // After analysis completion - show contextual actions based on current tab
-    return _buildCompletedAnalysisActions(analysisViewModel);
+    return _buildResultsActions(analysisViewModel);
   }
 
   /// Build initial state actions
@@ -1334,7 +1297,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
         Expanded(
           flex: 2,
           child: SubmitButton(
-            text: 'Start Analysis',
+            text: 'Analyze',
             isLoading: false,
             onPressed: _performAnalysis,
             icon: Icons.analytics_outlined,
@@ -1345,21 +1308,20 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
     );
   }
 
-  /// Build previous analysis state actions
-  Widget _buildPreviousAnalysisActions(AnalysisViewModel analysisViewModel) {
+  /// Build action buttons for analysis results (previous or newly completed)
+  Widget _buildResultsActions(AnalysisViewModel analysisViewModel) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Show apply suggestions button if on reallocation tab and has suggestions
         if (_tabController?.index == 1 &&
             analysisViewModel.reallocationResult != null &&
             analysisViewModel.reallocationResult!.suggestions.isNotEmpty) ...[
           SizedBox(
             width: double.infinity,
             child: SubmitButton(
-              text: 'Apply All Suggestions',
+              text: 'Apply Suggestions',
               isLoading: analysisViewModel.isReallocating,
-              loadingText: 'Applying Changes...',
+              loadingText: 'Applying...',
               onPressed: () => _applyBudgetSuggestions(analysisViewModel),
               icon: Icons.check_circle_outline,
               height: AppConstants.componentHeightStandard,
@@ -1367,8 +1329,6 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
           ),
           SizedBox(height: AppConstants.spacingMedium.h),
         ],
-
-        // Main action buttons
         Row(
           children: [
             Expanded(
@@ -1381,7 +1341,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             SizedBox(width: AppConstants.spacingMedium.w),
             Expanded(
               child: SubmitButton(
-                text: 'New Analysis',
+                text: 'Refresh',
                 isLoading: false,
                 onPressed: _performAnalysis,
                 icon: Icons.refresh,
@@ -1409,7 +1369,7 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
       children: [
         Expanded(
           child: SubmitButton(
-            text: 'Retry Analysis',
+            text: 'Retry',
             isLoading: false,
             onPressed: _performAnalysis,
             icon: Icons.refresh,
@@ -1423,55 +1383,6 @@ class _AIAnalysisDialogState extends State<AIAnalysisDialog>
             onPressed: () => Navigator.of(context).pop(),
             icon: Icons.close,
           ),
-        ),
-      ],
-    );
-  }
-
-  /// Build completed analysis state actions
-  Widget _buildCompletedAnalysisActions(AnalysisViewModel analysisViewModel) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Show apply suggestions button if on reallocation tab and has suggestions
-        if (_tabController?.index == 1 &&
-            analysisViewModel.reallocationResult != null &&
-            analysisViewModel.reallocationResult!.suggestions.isNotEmpty) ...[
-          SizedBox(
-            width: double.infinity,
-            child: SubmitButton(
-              text: 'Apply All Suggestions',
-              isLoading: analysisViewModel.isReallocating,
-              loadingText: 'Applying Changes...',
-              onPressed: () => _applyBudgetSuggestions(analysisViewModel),
-              icon: Icons.check_circle_outline,
-              height: AppConstants.componentHeightStandard,
-            ),
-          ),
-          SizedBox(height: AppConstants.spacingMedium.h),
-        ],
-
-        // Main action buttons
-        Row(
-          children: [
-            Expanded(
-              child: _buildSecondaryButton(
-                text: 'Close',
-                onPressed: () => Navigator.of(context).pop(),
-                icon: Icons.close,
-              ),
-            ),
-            SizedBox(width: AppConstants.spacingMedium.w),
-            Expanded(
-              child: SubmitButton(
-                text: 'New Analysis',
-                isLoading: false,
-                onPressed: _performAnalysis,
-                icon: Icons.refresh,
-                height: AppConstants.componentHeightStandard,
-              ),
-            ),
-          ],
         ),
       ],
     );

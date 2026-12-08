@@ -1,26 +1,25 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/routes.dart';
-import '../../app/routing/page_transition.dart';
 import '../../app/routing/navigation_helper.dart';
-import '../../presentation/viewmodels/theme_viewmodel.dart';
-import '../../presentation/viewmodels/budget_viewmodel.dart';
-
+import '../../app/routing/page_transition.dart';
+import '../../core/constants/routes.dart';
+import '../../data/infrastructure/services/background_task_service.dart';
 import '../../data/infrastructure/services/permission_handler_service.dart';
 import '../../data/infrastructure/services/settings_service.dart';
-import '../../data/infrastructure/services/background_task_service.dart';
 import '../../di/injection_container.dart' as di;
-import '../widgets/setting_tile.dart';
-import '../widgets/bottom_nav_bar.dart';
-import '../widgets/animated_float_button.dart';
-import '../widgets/exchange_rate_status_widget.dart';
+import '../../presentation/viewmodels/budget_viewmodel.dart';
+import '../../presentation/viewmodels/theme_viewmodel.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/snackbar_utils.dart';
+import '../widgets/animated_float_button.dart';
+import '../widgets/bottom_nav_bar.dart';
+import '../widgets/exchange_rate_status_widget.dart';
+import '../widgets/setting_tile.dart';
 import 'add_expense_screen.dart';
 import 'notification_test_screen.dart';
 
@@ -36,11 +35,8 @@ class _SettingScreenState extends State<SettingScreen> {
   late PermissionHandlerService _permissionHandler;
   late BackgroundTaskService _backgroundTaskService;
   bool _isLoading = true;
-  bool _isCurrencyUpdating = false; // Track currency update state
-  String _currentCurrency = 'MYR'; // Local state for currency
-
-  // Get services - using the new consolidated services
-  // Note: NotificationListenerService is available through DI when needed
+  bool _isCurrencyUpdating = false;
+  String _currentCurrency = 'MYR';
 
   @override
   void initState() {
@@ -50,60 +46,21 @@ class _SettingScreenState extends State<SettingScreen> {
 
   Future<void> _initializeServices() async {
     try {
-      // Initialize services with null checks and error handling
-      try {
-        _settingsService = di.sl<SettingsService>();
-        if (kDebugMode) {
-          debugPrint('✅ SettingsService initialized successfully');
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('setting_screen: Diagnostic output redacted');
-        }
-        // Create a new instance if DI fails
-        _settingsService = di.sl<SettingsService>();
-      }
-
+      _settingsService = di.sl<SettingsService>();
       try {
         _permissionHandler = di.sl<PermissionHandlerService>();
-        if (kDebugMode) {
-          debugPrint('✅ PermissionHandlerService initialized successfully');
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('setting_screen: Diagnostic output redacted');
-        }
-        // We'll handle null _permissionHandler in methods that use it
-      }
-
+      } catch (_) {}
       try {
         _backgroundTaskService = di.sl<BackgroundTaskService>();
-        if (kDebugMode) {
-          debugPrint('✅ BackgroundTaskService initialized successfully');
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('setting_screen: Diagnostic output redacted');
-        }
-        // We'll handle null _backgroundTaskService in methods that use it
-      }
+      } catch (_) {}
 
-      // NotificationListenerService is available through DI when needed
-      if (kDebugMode) {
-        debugPrint('✅ NotificationListenerService available through DI');
-      }
-
-      // Add listener after services are initialized
       _settingsService.addListener(_onSettingsChanged);
-
-      // Initialize local state with settings values
       _currentCurrency = _settingsService.currency;
 
       setState(() {
         _isLoading = false;
       });
 
-      // Check if permissions match settings
       await _checkNotificationPermissionStatus();
     } catch (e) {
       if (kDebugMode) {
@@ -124,7 +81,6 @@ class _SettingScreenState extends State<SettingScreen> {
   void _onSettingsChanged() {
     if (mounted) {
       setState(() {
-        // Update local state when settings change
         _currentCurrency = _settingsService.currency;
       });
     }
@@ -132,20 +88,15 @@ class _SettingScreenState extends State<SettingScreen> {
 
   Future<void> _checkNotificationPermissionStatus() async {
     try {
-      // Check if _permissionHandler is available
       try {
         _permissionHandler = di.sl<PermissionHandlerService>();
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('setting_screen: Diagnostic output redacted');
-        }
-        return; // Exit early if we can't get the permission handler
+      } catch (_) {
+        return;
       }
 
       final hasNotificationPermission = await _permissionHandler
           .hasPermissionsForFeature(PermissionFeature.notifications);
 
-      // Only show a warning if app setting is ON but OS permission is OFF
       if (_settingsService.allowNotification && !hasNotificationPermission) {
         if (mounted) {
           SnackbarUtils.showWarning(
@@ -154,38 +105,22 @@ class _SettingScreenState extends State<SettingScreen> {
           );
         }
       }
-      // Do NOT update the app setting here!
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('setting_screen: Diagnostic output redacted');
-      }
-    }
+    } catch (_) {}
   }
 
   Future<void> _updateCurrency(String value) async {
     try {
-      // Get BudgetViewModel to update budget with new currency
       final budgetViewModel =
           Provider.of<BudgetViewModel>(context, listen: false);
 
-      if (kDebugMode) {
-        debugPrint('SettingsScreen: Currency change initiated');
-      }
-
-      // Update local state immediately and set loading state
       setState(() {
         _currentCurrency = value;
         _isCurrencyUpdating = true;
       });
 
-      // Convert the current month's budget before saving the preference.
-      if (kDebugMode) {
-        debugPrint('SettingsScreen: Budget currency conversion started');
-      }
       await budgetViewModel.onCurrencyChanged(value);
       await _settingsService.updateCurrency(value);
 
-      // Show a success message to the user
       if (mounted) {
         setState(() {
           _isCurrencyUpdating = false;
@@ -199,11 +134,6 @@ class _SettingScreenState extends State<SettingScreen> {
         );
       }
     } catch (_) {
-      if (kDebugMode) {
-        debugPrint('SettingsScreen: Error updating currency');
-      }
-
-      // Revert local state on error and clear loading state
       if (mounted) {
         setState(() {
           _currentCurrency = _settingsService.currency;
@@ -222,14 +152,9 @@ class _SettingScreenState extends State<SettingScreen> {
 
   Future<void> _handleNotificationToggle(bool value) async {
     try {
-      // Update UI immediately for better responsiveness
-      setState(() {
-        // This will make the toggle respond immediately
-      });
+      setState(() {});
 
-      // Check if we need to request notification permissions
       if (value) {
-        // Show a loading indicator
         if (mounted) {
           SnackbarUtils.showInfo(
             context,
@@ -239,7 +164,6 @@ class _SettingScreenState extends State<SettingScreen> {
           );
         }
 
-        // Use the PermissionHandlerService to request permissions
         final permissionResult =
             await _permissionHandler.requestPermissionsForFeature(
           PermissionFeature.notifications,
@@ -247,12 +171,8 @@ class _SettingScreenState extends State<SettingScreen> {
         );
 
         if (!permissionResult.isGranted) {
-          // Permission denied, update UI to reflect this
           if (mounted) {
-            setState(() {
-              // Force UI refresh to show correct state
-            });
-
+            setState(() {});
             SnackbarUtils.showWarning(
               context,
               'Notification permission was denied: ${permissionResult.message}',
@@ -263,13 +183,10 @@ class _SettingScreenState extends State<SettingScreen> {
           return;
         }
 
-        // Update the settings if permission was granted
         await _settingsService.updateNotificationSetting(true);
       } else {
-        // If turning off, just update the setting and optionally guide user to system settings
         await _settingsService.updateNotificationSetting(false);
 
-        // Optionally show guidance for manually disabling system permissions
         if (await _permissionHandler
             .hasPermissionsForFeature(PermissionFeature.notifications)) {
           if (mounted) {
@@ -283,11 +200,6 @@ class _SettingScreenState extends State<SettingScreen> {
         }
       }
 
-      if (kDebugMode) {
-        debugPrint('setting_screen: Diagnostic output redacted');
-      }
-
-      // Show confirmation
       if (mounted) {
         if (value) {
           SnackbarUtils.showSuccess(
@@ -306,18 +218,12 @@ class _SettingScreenState extends State<SettingScreen> {
         }
       }
     } catch (e) {
-      if (kDebugMode) {
-        debugPrint('setting_screen: Diagnostic output redacted');
-      }
-      // Ensure the setting is off if any catastrophic error occurs.
       if (_settingsService.allowNotification) {
         await _settingsService.updateNotificationSetting(false);
       }
 
-      // Force refresh UI
       if (mounted) {
         setState(() {});
-
         SnackbarUtils.showError(
           context,
           'Error enabling notifications: $e',
@@ -328,42 +234,24 @@ class _SettingScreenState extends State<SettingScreen> {
     }
   }
 
-  // Handle auto budget reallocation toggle
   Future<void> _handleAutoBudgetToggle(bool value) async {
     final previousValue = _settingsService.autoBudget;
     try {
-      // Update UI immediately for better responsiveness
-      setState(() {
-        // This will make the toggle respond immediately
-      });
-
-      // Update the setting in SettingsService
+      setState(() {});
       await _settingsService.updateAutoBudgetSetting(value);
 
-      // Handle background task scheduling for auto reallocation
       try {
         _backgroundTaskService = di.sl<BackgroundTaskService>();
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('setting_screen: Diagnostic output redacted');
-        }
+      } catch (_) {
         await _settingsService.updateAutoBudgetSetting(previousValue);
         throw Exception('Background service is not available');
       }
 
       try {
         if (value) {
-          // Schedule auto reallocation task
           await _backgroundTaskService.scheduleAutoReallocationTask();
-          if (kDebugMode) {
-            debugPrint('✅ Auto budget reallocation task scheduled');
-          }
         } else {
-          // Cancel auto reallocation task
           await _backgroundTaskService.cancelAutoReallocationTask();
-          if (kDebugMode) {
-            debugPrint('❌ Auto budget reallocation task canceled');
-          }
         }
       } catch (e) {
         await _settingsService.updateAutoBudgetSetting(previousValue);
@@ -388,15 +276,8 @@ class _SettingScreenState extends State<SettingScreen> {
         }
       }
     } catch (e) {
-      if (kDebugMode) {
-        debugPrint('setting_screen: Diagnostic output redacted');
-      }
       if (mounted) {
-        // Reset UI state on error
-        setState(() {
-          // Force refresh UI to show correct state
-        });
-
+        setState(() {});
         SnackbarUtils.showError(
           context,
           'Failed to update auto budget setting: $e',
@@ -410,6 +291,9 @@ class _SettingScreenState extends State<SettingScreen> {
   @override
   Widget build(BuildContext context) {
     final themeViewModel = Provider.of<ThemeViewModel>(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
 
     if (_isLoading) {
       return const Scaffold(
@@ -418,167 +302,142 @@ class _SettingScreenState extends State<SettingScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+        backgroundColor: theme.scaffoldBackgroundColor,
         automaticallyImplyLeading: false,
-        title: Text(
-          AppConstants.settingsTitle,
-          style:
-              TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
-        ),
+        title: const Text(AppConstants.settingsTitle),
         centerTitle: true,
         bottom: PreferredSize(
-          preferredSize: Size.fromHeight(1.h),
-          child: Container(
-            color: Theme.of(context).dividerColor,
-            height: 0.5.h,
-          ),
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: appColors.borderSubtle),
         ),
       ),
       body: ListView(
+        padding: EdgeInsets.only(top: 12.h),
         children: [
-          SizedBox(height: AppConstants.spacingSmall.h),
-
-          // Currency Section
-          Stack(
+          SettingsSection(
+            title: 'Currency & Rates',
             children: [
-              DropdownSettingTile<String>(
-                icon: Icons.currency_exchange,
-                title: 'Currency',
-                subtitle: 'Select your preferred currency',
-                value: _currentCurrency,
-                items: AppConstants.currencies,
-                onChanged: (value) {
-                  if (value != null && !_isCurrencyUpdating) {
-                    _updateCurrency(value);
-                  }
-                },
-                itemLabelBuilder: (item) =>
-                    '$item - ${CurrencyFormatter.getCurrencyName(item)}',
-                enabled: !_isCurrencyUpdating,
-              ),
-              if (_isCurrencyUpdating)
-                Positioned.fill(
-                  child: AbsorbPointer(
-                    absorbing: true,
-                    child: Container(
-                      color: context.appColors.shadow
-                          .withValues(alpha: AppConstants.opacityOverlay),
-                      margin:
-                          EdgeInsets.only(bottom: 8.h, left: 16.w, right: 16.w),
-                      child: Center(
-                        child: SizedBox(
-                          width: 20.w,
-                          height: 20.w,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.w,
-                            color: Theme.of(context).colorScheme.primary,
+              Stack(
+                children: [
+                  DropdownSettingTile<String>(
+                    icon: Icons.currency_exchange_rounded,
+                    title: 'Currency',
+                    subtitle: 'Default currency',
+                    isGrouped: true,
+                    value: _currentCurrency,
+                    items: AppConstants.currencies,
+                    onChanged: (value) {
+                      if (value != null && !_isCurrencyUpdating) {
+                        _updateCurrency(value);
+                      }
+                    },
+                    selectedLabelBuilder: (item) => item,
+                    itemLabelBuilder: (item) =>
+                        '$item - ${CurrencyFormatter.getCurrencyName(item)}',
+                    enabled: !_isCurrencyUpdating,
+                  ),
+                  if (_isCurrencyUpdating)
+                    Positioned.fill(
+                      child: AbsorbPointer(
+                        absorbing: true,
+                        child: Container(
+                          color: theme.cardColor.withValues(alpha: 0.72),
+                          child: Center(
+                            child: SizedBox(
+                              width: 20.r,
+                              height: 20.r,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colorScheme.primary,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-            ],
-          ),
-
-          // Exchange rate status
-          Padding(
-            padding: EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingLarge.w,
-                vertical: AppConstants.spacingSmall.h),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Row(
+                ],
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 14.h),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: ExchangeRateStatusWidget()),
+                    const ExchangeRateStatusWidget(),
+                    SizedBox(height: 8.h),
+                    Text(
+                      'Rates from Bank Negara Malaysia',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.sp,
+                        height: 1.35,
+                        color: appColors.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
-                SizedBox(height: 6.h),
-                Text(
-                  'Exchange rates are automatically updated from Bank Negara Malaysia\'s official API',
-                  style: TextStyle(
-                    fontSize: AppConstants.textSizeSmall.sp,
-                    color: context.appColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-
-          // Dark theme toggle
-          SwitchSettingTile(
-            icon: Icons.dark_mode,
-            title: 'Dark Theme',
-            subtitle: 'Toggle between light and dark mode',
-            value: themeViewModel.isDarkMode,
-            onChanged: (v) {
-              themeViewModel.toggleTheme();
-            },
+          SettingsSection(
+            title: 'Preferences',
+            children: [
+              SwitchSettingTile(
+                icon: Icons.dark_mode_outlined,
+                title: 'Dark Theme',
+                subtitle: 'Dark appearance',
+                isGrouped: true,
+                value: themeViewModel.isDarkMode,
+                onChanged: (_) => themeViewModel.toggleTheme(),
+              ),
+              SwitchSettingTile(
+                icon: Icons.notifications_outlined,
+                title: 'Allow notification',
+                subtitle: 'Auto-detect expenses from notifications',
+                isGrouped: true,
+                value: _settingsService.allowNotification,
+                onChanged: _handleNotificationToggle,
+              ),
+              SwitchSettingTile(
+                icon: Icons.auto_awesome_outlined,
+                title: 'Auto budget reallocation',
+                subtitle: 'Optimize budgets daily with AI',
+                isGrouped: true,
+                value: _settingsService.autoBudget,
+                onChanged: _handleAutoBudgetToggle,
+              ),
+            ],
           ),
-
-          // Notification toggle
-          SwitchSettingTile(
-            icon: Icons.notifications,
-            title: 'Allow notification',
-            subtitle:
-                'Enable notification monitoring for automatic expense detection',
-            value: _settingsService.allowNotification,
-            onChanged: _handleNotificationToggle,
+          SettingsSection(
+            title: 'Profile & Diagnostics',
+            children: [
+              SettingTile(
+                icon: Icons.psychology_outlined,
+                title: 'Financial Profile',
+                subtitle: 'Habits & AI preferences',
+                isGrouped: true,
+                onTap: () => NavigationHelper.navigateToFinancialProfile(context),
+              ),
+              SettingTile(
+                icon: Icons.notifications_active_outlined,
+                title: 'Notification Test Center',
+                subtitle: 'Test notification detection',
+                isGrouped: true,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    PageTransition(
+                      child: const NotificationTestScreen(),
+                      type: TransitionType.smoothSlideRight,
+                      settings:
+                          const RouteSettings(name: Routes.notificationTest),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-
-          // Auto budget reallocation toggle
-          SwitchSettingTile(
-            icon: Icons.auto_awesome,
-            title: 'Auto budget reallocation',
-            subtitle:
-                'Automatically optimize budget allocation using AI analysis',
-            value: _settingsService.autoBudget,
-            onChanged: _handleAutoBudgetToggle,
-          ),
-
-          // Financial Profile Setting
-          SettingTile(
-            icon: Icons.psychology_rounded,
-            title: 'Financial Profile',
-            subtitle: 'Configure your financial behavior and AI preferences',
-            onTap: () {
-              NavigationHelper.navigateToFinancialProfile(context);
-            },
-          ),
-
-          // Divider for testing section
-          Padding(
-            padding: EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingLarge.w,
-                vertical: AppConstants.spacingSmall.h),
-            child: Divider(
-              color: Theme.of(context).dividerColor,
-              thickness: 0.5.h,
-            ),
-          ),
-
-          // Notification API Test Button
-          SettingTile(
-            icon: Icons.notifications_active,
-            title: 'Notification Test Center',
-            subtitle: 'Test and manage notification features',
-            onTap: () {
-              Navigator.push(
-                context,
-                PageTransition(
-                  child: const NotificationTestScreen(),
-                  type: TransitionType.smoothSlideRight,
-                  settings: const RouteSettings(name: Routes.notificationTest),
-                ),
-              );
-            },
-          ),
-
-          // Add some space at the bottom for better UI
           SizedBox(height: AppConstants.bottomPaddingWithNavBar.h),
         ],
       ),
@@ -594,18 +453,16 @@ class _SettingScreenState extends State<SettingScreen> {
             ),
           );
         },
-        backgroundColor: Theme.of(context).colorScheme.primary,
+        backgroundColor: colorScheme.primary,
         shape: const CircleBorder(),
         enableFeedback: true,
         reactToRouteChange: true,
-        child: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary),
+        child: Icon(Icons.add_rounded, color: colorScheme.onPrimary),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomNavBar(
-        currentIndex: 3, // Settings tab at position 3
-        onTap: (idx) {
-          // Navigation is handled in BottomNavBar
-        },
+        currentIndex: 3,
+        onTap: (idx) {},
       ),
     );
   }

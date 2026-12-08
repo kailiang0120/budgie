@@ -4,9 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
-import 'submit_button.dart';
 
-/// Date and time picker field widget - Responsive Design.
+/// Unified fintech date + time selector row with single seamless border and compact "Now" action.
 class DateTimePickerField extends StatelessWidget {
   final DateTime dateTime;
   final Function(DateTime) onDateChanged;
@@ -35,113 +34,134 @@ class DateTimePickerField extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final appColors = context.appColors;
     final effectiveThemeColor = themeColor ?? colorScheme.primary;
-    final effectiveDateFormat =
-        dateFormat ?? DateFormat(AppConstants.dateFormat);
-    final effectiveTimeFormat =
-        timeFormat ?? DateFormat(AppConstants.timeFormat);
+    final effectiveDateFormat = dateFormat ?? DateFormat('dd MMM yyyy');
+    final effectiveTimeFormat = timeFormat ?? DateFormat('HH:mm');
+    final radius = BorderRadius.circular(AppConstants.borderRadiusMedium.r);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: InkWell(
-                onTap: () => _pickDate(context, effectiveThemeColor),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingMedium.w,
-                    vertical: AppConstants.spacingMedium.h,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    border: Border.all(color: appColors.borderSubtle),
-                    borderRadius: BorderRadius.only(
-                      topLeft:
-                          Radius.circular(AppConstants.borderRadiusMedium.r),
-                      bottomLeft:
-                          Radius.circular(AppConstants.borderRadiusMedium.r),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.calendar_today,
-                          color: effectiveThemeColor,
-                          size: AppConstants.iconSizeMedium.sp),
-                      SizedBox(width: AppConstants.spacingSmall.w),
-                      Flexible(
-                        child: Text(
-                          effectiveDateFormat.format(dateTime),
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: AppConstants.textSizeMedium.sp,
-                            color: colorScheme.onSurface,
+        Expanded(
+          child: Container(
+            height: 48.h,
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              borderRadius: radius,
+              border: Border.all(color: appColors.borderSubtle, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _pickDate(context, effectiveThemeColor),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12.w),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.calendar_today_rounded,
+                                color: effectiveThemeColor,
+                                size: 17.sp,
+                              ),
+                              SizedBox(width: 8.w),
+                              Expanded(
+                                child: Text(
+                                  effectiveDateFormat.format(dateTime),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 13.5.sp,
+                                    fontWeight: FontWeight.w500,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Container(
-              width: 1.w,
-              height: AppConstants.componentHeightStandard.h * 0.8,
-              color: appColors.borderSubtle,
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: () => _pickTime(context, effectiveThemeColor),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingMedium.w,
-                    vertical: AppConstants.spacingMedium.h,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    border: Border.all(color: appColors.borderSubtle),
-                    borderRadius: BorderRadius.only(
-                      topRight:
-                          Radius.circular(AppConstants.borderRadiusMedium.r),
-                      bottomRight:
-                          Radius.circular(AppConstants.borderRadiusMedium.r),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.access_time,
-                          color: effectiveThemeColor,
-                          size: AppConstants.iconSizeMedium.sp),
-                      SizedBox(width: AppConstants.spacingSmall.w),
-                      Flexible(
-                        child: Text(
-                          effectiveTimeFormat.format(dateTime),
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: AppConstants.textSizeMedium.sp,
-                            color: colorScheme.onSurface,
+                  Container(
+                    width: 1,
+                    height: 24.h,
+                    color: appColors.borderSubtle,
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _pickTime(context, effectiveThemeColor),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12.w),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.access_time_rounded,
+                                color: effectiveThemeColor,
+                                size: 17.sp,
+                              ),
+                              SizedBox(width: 6.w),
+                              Expanded(
+                                child: Text(
+                                  effectiveTimeFormat.format(dateTime),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 13.5.sp,
+                                    fontWeight: FontWeight.w500,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
         if (showCurrentTimeButton) ...[
-          SizedBox(height: AppConstants.spacingSmall.h),
-          SubmitButton(
-            text: AppConstants.currentTimeButtonText,
-            icon: Icons.access_time,
-            isLoading: false,
-            color: effectiveThemeColor,
-            borderRadius: AppConstants.borderRadiusMedium,
-            height: AppConstants.componentHeightStandard,
-            onPressed: onCurrentTimePressed,
+          SizedBox(width: 8.w),
+          Material(
+            color: effectiveThemeColor.withValues(alpha: 0.12),
+            borderRadius: radius,
+            child: InkWell(
+              onTap: onCurrentTimePressed,
+              borderRadius: radius,
+              child: Container(
+                height: 48.h,
+                padding: EdgeInsets.symmetric(horizontal: 12.w),
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: effectiveThemeColor.withValues(alpha: 0.25),
+                    width: 1,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  'Now',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w600,
+                    color: effectiveThemeColor,
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ],

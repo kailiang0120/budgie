@@ -1,36 +1,96 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
 
-/// A reusable setting tile widget with a modern card design
-///
-/// This widget displays a setting option with an icon, title, subtitle,
-/// and optional trailing widget (like a switch or arrow).
+/// Groups related [SettingTile] items into a crisp fintech card with hairline dividers.
+class SettingsSection extends StatelessWidget {
+  final String? title;
+  final List<Widget> children;
+  final EdgeInsetsGeometry? margin;
+
+  const SettingsSection({
+    super.key,
+    this.title,
+    required this.children,
+    this.margin,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appColors = context.appColors;
+
+    return Padding(
+      padding: margin ??
+          EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingLarge.w,
+            vertical: 8.h,
+          ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null && title!.isNotEmpty) ...[
+            Padding(
+              padding: EdgeInsets.only(left: 4.w, bottom: 8.h),
+              child: Text(
+                title!.toUpperCase(),
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 11.5.sp,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.9,
+                  color: appColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+          Container(
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              borderRadius:
+                  BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+              border: Border.all(color: appColors.borderSubtle, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius:
+                  BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[
+                    children[i],
+                    if (i < children.length - 1)
+                      Divider(
+                        height: 1,
+                        thickness: 0.75,
+                        indent: 62.w,
+                        endIndent: AppConstants.spacingLarge.w,
+                        color: appColors.borderSubtle.withValues(alpha: 0.75),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reusable fintech setting row widget, standalone card or grouped inside [SettingsSection].
 class SettingTile extends StatelessWidget {
-  /// The icon to display on the left side of the tile
   final IconData icon;
-
-  /// The title text of the setting
   final String title;
-
-  /// Optional subtitle text that appears below the title
   final String? subtitle;
-
-  /// Optional widget to display on the right side (e.g., Switch, Icon)
   final Widget? trailing;
-
-  /// Callback function when the tile is tapped
   final VoidCallback? onTap;
-
-  /// Whether the tile is enabled and interactive
   final bool enabled;
-
-  /// Color of the icon background - defaults to primary color with opacity
   final Color? iconBackgroundColor;
-
-  /// Color of the icon - defaults to primary color
   final Color? iconColor;
+  final bool isGrouped;
 
   const SettingTile({
     super.key,
@@ -42,114 +102,123 @@ class SettingTile extends StatelessWidget {
     this.enabled = true,
     this.iconBackgroundColor,
     this.iconColor,
+    this.isGrouped = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final effectiveIconBackgroundColor = iconBackgroundColor ??
-        Theme.of(context)
-            .colorScheme
-            .primary
-            .withAlpha((255 * AppConstants.opacityOverlay).toInt());
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
 
-    final effectiveIconColor =
-        iconColor ?? Theme.of(context).colorScheme.primary;
+    final effectiveIconColor = iconColor ?? colorScheme.primary;
+    final effectiveIconBackgroundColor =
+        iconBackgroundColor ?? effectiveIconColor.withValues(alpha: 0.12);
 
-    return Card(
-      elevation: AppConstants.elevationSmall,
-      margin: EdgeInsets.only(
-          bottom: AppConstants.spacingSmall.h,
-          left: AppConstants.spacingLarge.w,
-          right: AppConstants.spacingLarge.w),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
-        side: BorderSide(
-          color: Theme.of(context).dividerColor,
-          width: 0.5,
-        ),
-      ),
+    final row = Material(
+      color: Colors.transparent,
       child: InkWell(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+        borderRadius: isGrouped
+            ? null
+            : BorderRadius.circular(AppConstants.borderRadiusLarge.r),
         child: Opacity(
           opacity: enabled ? 1.0 : AppConstants.opacityDisabled,
-          child: ListTile(
-            contentPadding: EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingLarge.w,
-                vertical: AppConstants.spacingXSmall.h),
-            leading: Container(
-              padding: AppConstants.containerPaddingSmall,
-              decoration: BoxDecoration(
-                color: effectiveIconBackgroundColor,
-                borderRadius:
-                    BorderRadius.circular(AppConstants.borderRadiusSmall.r),
-              ),
-              child: Icon(
-                icon,
-                color: effectiveIconColor,
-                size: AppConstants.iconSizeMedium.sp,
-              ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: AppConstants.spacingLarge.w,
+              vertical: 13.h,
             ),
-            title: Text(
-              title,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontWeight: FontWeight.w500,
-                fontSize: AppConstants.textSizeLarge.sp,
-              ),
-            ),
-            subtitle: subtitle != null
-                ? Text(
-                    subtitle!,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: AppConstants.textSizeSmall.sp,
-                      color: context.appColors.textSecondary,
-                    ),
-                  )
-                : null,
-            trailing: trailing ??
-                Icon(
-                  Icons.arrow_forward_ios,
-                  size: AppConstants.iconSizeSmall.sp,
-                  color: context.appColors.textMuted,
+            child: Row(
+              children: [
+                Container(
+                  width: 36.r,
+                  height: 36.r,
+                  decoration: BoxDecoration(
+                    color: effectiveIconBackgroundColor,
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: effectiveIconColor,
+                    size: 19.sp,
+                  ),
                 ),
-            enabled: enabled,
+                SizedBox(width: 14.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15.sp,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
+                        SizedBox(height: 2.h),
+                        Text(
+                          subtitle!,
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 12.5.sp,
+                            height: 1.35,
+                            color: appColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                SizedBox(width: AppConstants.spacingSmall.w),
+                trailing ??
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20.sp,
+                      color: appColors.textMuted,
+                    ),
+              ],
+            ),
           ),
         ),
       ),
     );
+
+    if (isGrouped) {
+      return row;
+    }
+
+    return Container(
+      margin: EdgeInsets.only(
+        bottom: AppConstants.spacingSmall.h,
+        left: AppConstants.spacingLarge.w,
+        right: AppConstants.spacingLarge.w,
+      ),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+        border: Border.all(color: appColors.borderSubtle, width: 1),
+      ),
+      child: row,
+    );
   }
 }
 
-/// A specialized version of SettingTile that includes a switch
+/// Specialized [SettingTile] with an inline switch control.
 class SwitchSettingTile extends StatelessWidget {
-  /// The icon to display on the left side of the tile
   final IconData icon;
-
-  /// The title text of the setting
   final String title;
-
-  /// Optional subtitle text that appears below the title
   final String? subtitle;
-
-  /// Current value of the switch
   final bool value;
-
-  /// Callback function when the switch value changes
   final ValueChanged<bool> onChanged;
-
-  /// Whether the tile is enabled and interactive
   final bool enabled;
-
-  /// Color of the icon background - defaults to primary color with opacity
   final Color? iconBackgroundColor;
-
-  /// Color of the icon - defaults to primary color
   final Color? iconColor;
-
-  /// Optional callback when the tile itself is tapped (separate from the switch)
   final VoidCallback? onTap;
+  final bool isGrouped;
 
   const SwitchSettingTile({
     super.key,
@@ -162,6 +231,7 @@ class SwitchSettingTile extends StatelessWidget {
     this.iconBackgroundColor,
     this.iconColor,
     this.onTap,
+    this.isGrouped = false,
   });
 
   @override
@@ -173,11 +243,8 @@ class SwitchSettingTile extends StatelessWidget {
       enabled: enabled,
       iconBackgroundColor: iconBackgroundColor,
       iconColor: iconColor,
-      onTap: onTap ??
-          () {
-            // Toggle the switch when the tile is tapped
-            onChanged(!value);
-          },
+      isGrouped: isGrouped,
+      onTap: onTap ?? () => onChanged(!value),
       trailing: Switch(
         value: value,
         onChanged: enabled ? onChanged : null,
@@ -187,31 +254,18 @@ class SwitchSettingTile extends StatelessWidget {
   }
 }
 
-/// A specialized version of SettingTile for dropdown selection
+/// Specialized [SettingTile] opening a bottom-sheet picker.
 class DropdownSettingTile<T> extends StatelessWidget {
-  /// The icon to display on the left side of the tile
   final IconData icon;
-
-  /// The title text of the setting
   final String title;
-
-  /// Optional subtitle text that appears below the title
   final String? subtitle;
-
-  /// Current selected value
   final T value;
-
-  /// List of available items
   final List<T> items;
-
-  /// Callback function when selection changes
   final ValueChanged<T?> onChanged;
-
-  /// Function to build the display label for each item
   final String Function(T) itemLabelBuilder;
-
-  /// Whether the tile is enabled and interactive
+  final String Function(T)? selectedLabelBuilder;
   final bool enabled;
+  final bool isGrouped;
 
   const DropdownSettingTile({
     super.key,
@@ -222,37 +276,57 @@ class DropdownSettingTile<T> extends StatelessWidget {
     required this.items,
     required this.onChanged,
     required this.itemLabelBuilder,
+    this.selectedLabelBuilder,
     this.enabled = true,
+    this.isGrouped = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final appColors = context.appColors;
+    final colorScheme = Theme.of(context).colorScheme;
+
     return SettingTile(
       icon: icon,
       title: title,
       subtitle: subtitle,
       enabled: enabled,
-      onTap: enabled
-          ? () {
-              _showDropdownMenu(context);
-            }
-          : null,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            itemLabelBuilder(value),
-            style: TextStyle(
-              fontSize: AppConstants.textSizeSmall.sp,
-              color: context.appColors.textSecondary,
+      isGrouped: isGrouped,
+      onTap: enabled ? () => _showDropdownMenu(context) : null,
+      trailing: Container(
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+        decoration: BoxDecoration(
+          color: colorScheme.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10.r),
+          border: Border.all(
+            color: colorScheme.primary.withValues(alpha: 0.2),
+            width: 0.8,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 130.w),
+              child: Text(
+                (selectedLabelBuilder ?? itemLabelBuilder)(value),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12.5.sp,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.primary,
+                ),
+              ),
             ),
-          ),
-          SizedBox(width: AppConstants.spacingXSmall.w),
-          Icon(
-            Icons.arrow_drop_down,
-            color: context.appColors.textSecondary,
-          ),
-        ],
+            SizedBox(width: 4.w),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16.sp,
+              color: appColors.textSecondary,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -260,45 +334,103 @@ class DropdownSettingTile<T> extends StatelessWidget {
   Future<void> _showDropdownMenu(BuildContext context) async {
     final result = await showModalBottomSheet<T>(
       context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppConstants.borderRadiusLarge.r)),
-      ),
-      builder: (context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: EdgeInsets.all(AppConstants.spacingLarge.w),
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: AppConstants.textSizeXLarge.sp,
-                fontWeight: FontWeight.bold,
+      builder: (context) {
+        final colorScheme = Theme.of(context).colorScheme;
+        final appColors = context.appColors;
+
+        return SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppConstants.spacingXLarge.w,
+                  4.h,
+                  AppConstants.spacingXLarge.w,
+                  AppConstants.spacingMedium.h,
+                ),
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
               ),
-            ),
-          ),
-          Divider(height: 1, color: Theme.of(context).dividerColor),
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return ListTile(
-                  title: Text(itemLabelBuilder(item)),
-                  trailing: value == item
-                      ? Icon(Icons.check,
-                          color: Theme.of(context).colorScheme.primary)
-                      : null,
-                  onTap: () {
-                    Navigator.of(context).pop(item);
+              Divider(height: 1, color: appColors.borderSubtle),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppConstants.spacingLarge.w,
+                    vertical: AppConstants.spacingMedium.h,
+                  ),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => SizedBox(height: 6.h),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final isSelected = value == item;
+                    return Material(
+                      color: isSelected
+                          ? colorScheme.primary.withValues(alpha: 0.10)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12.r),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12.r),
+                        onTap: () => Navigator.of(context).pop(item),
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 14.w,
+                            vertical: 12.h,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12.r),
+                            border: Border.all(
+                              color: isSelected
+                                  ? colorScheme.primary.withValues(alpha: 0.35)
+                                  : appColors.borderSubtle.withValues(alpha: 0.6),
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  itemLabelBuilder(item),
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 14.5.sp,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                    color: isSelected
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 20.sp,
+                                  color: colorScheme.primary,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
                   },
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
 
     if (result != null) {

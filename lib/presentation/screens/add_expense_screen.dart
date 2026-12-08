@@ -15,9 +15,11 @@ import '../utils/app_constants.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/snackbar_utils.dart';
 import '../widgets/category_selector.dart';
+import '../widgets/custom_card.dart';
 import '../widgets/custom_dropdown_field.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/date_time_picker_field.dart';
+import '../widgets/setting_tile.dart';
 import '../widgets/submit_button.dart';
 import '../../data/infrastructure/errors/app_error.dart';
 
@@ -360,202 +362,234 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(
               context, false), // Return false when no action taken
         ),
         title: Text(
           AppConstants.newExpenseTitle,
           style: TextStyle(
-            color: Theme.of(context).textTheme.titleLarge?.color,
+            color: theme.textTheme.titleLarge?.color,
+            fontWeight: FontWeight.w600,
           ),
         ),
         centerTitle: true,
         bottom: PreferredSize(
-          preferredSize: Size.fromHeight(1.h),
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
-            height: 1.h,
-            thickness: 1.h,
-            color: Theme.of(context).dividerColor,
+            height: 0.75,
+            thickness: 0.75,
+            color: theme.dividerColor.withValues(alpha: 0.6),
           ),
         ),
       ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingLarge.w,
-                vertical: AppConstants.spacingXXLarge.h),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: ValueListenableBuilder<Category>(
-                    valueListenable: _selectedCategory,
-                    builder: (context, selectedCategory, _) {
-                      return CategorySelector(
-                        selectedCategory: selectedCategory,
-                        onCategorySelected: (category) {
-                          _selectedCategory.value = category;
-                        },
-                      );
-                    },
-                  ),
-                ),
-                SizedBox(height: AppConstants.spacingXXLarge.h),
-
-                Row(
+      body: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingLarge.w,
+            vertical: AppConstants.spacingLarge.h,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Hero Category & Amount Card
+              CustomCard(
+                margin: EdgeInsets.zero,
+                child: Column(
                   children: [
-                    Container(
-                      width: 100.w,
-                      margin:
-                          EdgeInsets.only(right: AppConstants.spacingSmall.w),
-                      child: ValueListenableBuilder<String>(
-                        valueListenable: _currency,
-                        builder: (context, currency, _) {
-                          return CustomDropdownField<String>(
-                            value: currency,
-                            items: AppConstants.currencies,
-                            labelText: 'Currency',
-                            onChanged: (value) {
-                              if (value != null) {
-                                _currency.value = value;
-                              }
-                            },
-                            itemLabelBuilder: (item) => item,
-                          );
-                        },
-                      ),
+                    ValueListenableBuilder<Category>(
+                      valueListenable: _selectedCategory,
+                      builder: (context, selectedCategory, _) {
+                        return CategorySelector(
+                          selectedCategory: selectedCategory,
+                          onCategorySelected: (category) {
+                            _selectedCategory.value = category;
+                          },
+                        );
+                      },
                     ),
-                    Expanded(
-                      child: ValueListenableBuilder<String>(
-                        valueListenable: _currency,
-                        builder: (context, currency, _) {
-                          final currencySymbol =
-                              CurrencyFormatter.getCurrencySymbol(currency);
-                          return CustomTextField.number(
-                            controller: _amountController,
-                            labelText: 'Amount',
-                            prefixText: currencySymbol,
-                            isRequired: true,
-                          );
-                        },
-                      ),
+                    SizedBox(height: AppConstants.spacingLarge.h),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 104.w,
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: _currency,
+                            builder: (context, currency, _) {
+                              return CustomDropdownField<String>(
+                                value: currency,
+                                items: AppConstants.currencies,
+                                labelText: 'Currency',
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    _currency.value = value;
+                                  }
+                                },
+                                itemLabelBuilder: (item) => item,
+                              );
+                            },
+                          ),
+                        ),
+                        SizedBox(width: AppConstants.spacingSmall.w),
+                        Expanded(
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: _currency,
+                            builder: (context, currency, _) {
+                              final currencySymbol =
+                                  CurrencyFormatter.getCurrencySymbol(currency);
+                              return CustomTextField.number(
+                                controller: _amountController,
+                                labelText: 'Amount',
+                                prefixText: currencySymbol,
+                                isRequired: true,
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                SizedBox(height: AppConstants.spacingLarge.h),
+              ),
+              SizedBox(height: AppConstants.spacingMedium.h),
 
-                CustomTextField(
-                  controller: _remarkController,
-                  labelText: 'Remark',
-                  isRequired: true,
-                  prefixIcon: Icons.note,
-                ),
-                SizedBox(height: AppConstants.spacingLarge.h),
-
-                ValueListenableBuilder<DateTime>(
-                  valueListenable: _selectedDateTime,
-                  builder: (context, selectedDateTime, _) {
-                    return DateTimePickerField(
-                      dateTime: selectedDateTime,
-                      onDateChanged: (dateTime) {
-                        _selectedDateTime.value = dateTime;
+              // Expense Details Card
+              CustomCard(
+                margin: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CustomTextField(
+                      controller: _remarkController,
+                      labelText: 'Remark',
+                      isRequired: true,
+                      prefixIcon: Icons.note_outlined,
+                    ),
+                    SizedBox(height: AppConstants.spacingMedium.h),
+                    ValueListenableBuilder<DateTime>(
+                      valueListenable: _selectedDateTime,
+                      builder: (context, selectedDateTime, _) {
+                        return DateTimePickerField(
+                          dateTime: selectedDateTime,
+                          onDateChanged: (dateTime) {
+                            _selectedDateTime.value = dateTime;
+                          },
+                          onTimeChanged: (dateTime) {
+                            _selectedDateTime.value = dateTime;
+                          },
+                          onCurrentTimePressed: _setCurrentDateTime,
+                        );
                       },
-                      onTimeChanged: (dateTime) {
-                        _selectedDateTime.value = dateTime;
+                    ),
+                    SizedBox(height: AppConstants.spacingMedium.h),
+                    ValueListenableBuilder<String>(
+                      valueListenable: _selectedPaymentMethod,
+                      builder: (context, selectedPaymentMethod, _) {
+                        return CustomDropdownField<String>(
+                          value: selectedPaymentMethod,
+                          items: AppConstants.paymentMethods,
+                          labelText: 'Payment Method',
+                          onChanged: (value) {
+                            if (value != null) {
+                              _selectedPaymentMethod.value = value;
+                            }
+                          },
+                          itemLabelBuilder: (item) => item,
+                          prefixIcon: Icons.payment_outlined,
+                        );
                       },
-                      onCurrentTimePressed: _setCurrentDateTime,
-                    );
-                  },
+                    ),
+                  ],
                 ),
-                SizedBox(height: AppConstants.spacingLarge.h),
+              ),
+              SizedBox(height: AppConstants.spacingMedium.h),
 
-                ValueListenableBuilder<String>(
-                  valueListenable: _selectedPaymentMethod,
-                  builder: (context, selectedPaymentMethod, _) {
-                    return CustomDropdownField<String>(
-                      value: selectedPaymentMethod,
-                      items: AppConstants.paymentMethods,
-                      labelText: 'Payment Method',
-                      onChanged: (value) {
-                        if (value != null) {
-                          _selectedPaymentMethod.value = value;
-                        }
-                      },
-                      itemLabelBuilder: (item) => item,
-                      prefixIcon: Icons.payment,
-                    );
-                  },
-                ),
-                SizedBox(height: AppConstants.spacingLarge.h),
-
-                // Recurring expense toggle and configuration
-                ValueListenableBuilder<bool>(
-                  valueListenable: _isRecurring,
-                  builder: (context, isRecurring, _) {
-                    return Column(
+              // Recurring Expense Card
+              ValueListenableBuilder<bool>(
+                valueListenable: _isRecurring,
+                builder: (context, isRecurring, _) {
+                  return CustomCard(
+                    margin: EdgeInsets.zero,
+                    padding: EdgeInsets.zero,
+                    child: Column(
                       children: [
-                        SwitchListTile(
-                          title: Text(
-                            'Recurring Expense',
-                            style: TextStyle(
-                              fontSize: AppConstants.textSizeLarge.sp,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          subtitle: Text(
-                            'Set up automatic recurring payments',
-                            style: TextStyle(
-                              fontSize: AppConstants.textSizeSmall.sp,
-                              fontWeight: FontWeight.w300,
-                            ),
-                          ),
+                        SwitchSettingTile(
+                          isGrouped: true,
+                          icon: Icons.repeat_rounded,
+                          iconColor: colorScheme.primary,
+                          title: 'Recurring Expense',
+                          subtitle: 'Repeat automatically',
                           value: isRecurring,
                           onChanged: (value) {
                             _isRecurring.value = value;
                           },
                         ),
                         if (isRecurring) ...[
-                          SizedBox(height: AppConstants.spacingLarge.h),
-                          RecurringExpenseConfig(
-                            initialFrequency: _recurringFrequency.value,
-                            initialDayOfMonth: _recurringDayOfMonth.value,
-                            initialDayOfWeek: _recurringDayOfWeek.value,
-                            initialEndDate: _recurringEndDate.value,
-                            onFrequencyChanged: (newFrequency) {
-                              _recurringFrequency.value = newFrequency;
-                            },
-                            onDayOfMonthChanged: (newDayOfMonth) {
-                              _recurringDayOfMonth.value = newDayOfMonth;
-                            },
-                            onDayOfWeekChanged: (newDayOfWeek) {
-                              _recurringDayOfWeek.value = newDayOfWeek;
-                            },
-                            onEndDateChanged: (newEndDate) {
-                              _recurringEndDate.value = newEndDate;
-                            },
+                          Divider(
+                            height: 1,
+                            thickness: 0.75,
+                            color: theme.dividerColor.withValues(alpha: 0.6),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.all(AppConstants.spacingLarge.w),
+                            child: RecurringExpenseConfig(
+                              initialFrequency: _recurringFrequency.value,
+                              initialDayOfMonth: _recurringDayOfMonth.value,
+                              initialDayOfWeek: _recurringDayOfWeek.value,
+                              initialEndDate: _recurringEndDate.value,
+                              onFrequencyChanged: (newFrequency) {
+                                _recurringFrequency.value = newFrequency;
+                              },
+                              onDayOfMonthChanged: (newDayOfMonth) {
+                                _recurringDayOfMonth.value = newDayOfMonth;
+                              },
+                              onDayOfWeekChanged: (newDayOfWeek) {
+                                _recurringDayOfWeek.value = newDayOfWeek;
+                              },
+                              onEndDateChanged: (newEndDate) {
+                                _recurringEndDate.value = newEndDate;
+                              },
+                            ),
                           ),
                         ],
                       ],
-                    );
-                  },
-                ),
-                SizedBox(height: AppConstants.spacingXXLarge.h),
-
-                // Submit button
-                SubmitButton(
-                  text: AppConstants.addButtonText,
-                  isLoading: _isSubmitting,
-                  onPressed: _handleSubmit,
-                  icon: Icons.add,
-                ),
-              ],
+                    ),
+                  );
+                },
+              ),
+              SizedBox(height: AppConstants.spacingXLarge.h),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          border: Border(
+            top: BorderSide(
+              color: theme.dividerColor.withValues(alpha: 0.6),
+              width: 0.75,
+            ),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: AppConstants.screenPadding,
+            child: SubmitButton(
+              text: AppConstants.addButtonText,
+              isLoading: _isSubmitting,
+              onPressed: _handleSubmit,
+              icon: Icons.add_rounded,
             ),
           ),
         ),

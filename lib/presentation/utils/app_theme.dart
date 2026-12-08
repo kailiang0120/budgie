@@ -1,3 +1,4 @@
+import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../domain/entities/category.dart';
@@ -275,6 +276,15 @@ class AppTheme {
   /// Font family
   static const String fontFamily = 'Lexend';
 
+  /// Tabular numerals feature for aligned financial numbers and counters.
+  static const List<FontFeature> tabularFigures = [
+    FontFeature.tabularFigures(),
+  ];
+
+  /// Helper to apply tabular numerals to a [TextStyle].
+  static TextStyle tabular(TextStyle style) =>
+      style.copyWith(fontFeatures: tabularFigures);
+
   /// Get category color
   static Color getCategoryColor(Category category) {
     return CategoryManager.getColor(category);
@@ -365,13 +375,16 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: appBarBg,
         foregroundColor: appBarFg,
-        elevation: isDark ? 1 : 0,
-        shadowColor: tokens.shadow.withAlpha((255 * (isDark ? 0.07 : 0.15)).toInt()),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         iconTheme: IconThemeData(color: appBarFg),
         actionsIconTheme: IconThemeData(color: appBarFg),
         titleTextStyle: TextStyle(
-          fontSize: sp(AppConstants.textSizeXXLarge),
-          fontWeight: FontWeight.bold,
+          fontSize: sp(AppConstants.textSizeXLarge),
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
           color: appBarFg,
           fontFamily: fontFamily,
         ),
@@ -469,12 +482,14 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: onPrimary,
+          elevation: 0,
+          shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(r(AppConstants.borderRadiusLarge)),
+            borderRadius: BorderRadius.circular(r(14)),
           ),
-          padding: EdgeInsets.symmetric(vertical: h(AppConstants.spacingLarge)),
+          padding: EdgeInsets.symmetric(vertical: h(AppConstants.spacingMedium)),
           textStyle: TextStyle(
-            fontSize: sp(AppConstants.textSizeLarge),
+            fontSize: sp(AppConstants.textSizeMedium),
             fontWeight: FontWeight.w600,
             fontFamily: fontFamily,
           ),
@@ -485,7 +500,7 @@ class AppTheme {
           foregroundColor: primary,
           side: BorderSide(color: primary),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(r(AppConstants.borderRadiusLarge)),
+            borderRadius: BorderRadius.circular(r(14)),
           ),
           textStyle: TextStyle(
             fontSize: sp(AppConstants.textSizeMedium),
@@ -499,37 +514,37 @@ class AppTheme {
           foregroundColor: primary,
           textStyle: TextStyle(
             fontSize: sp(AppConstants.textSizeMedium),
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
             fontFamily: fontFamily,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(r(AppConstants.borderRadiusMedium)),
+          borderRadius: BorderRadius.circular(r(14)),
           borderSide: BorderSide(color: divider),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(r(AppConstants.borderRadiusMedium)),
+          borderRadius: BorderRadius.circular(r(14)),
           borderSide: BorderSide(color: divider),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(r(AppConstants.borderRadiusMedium)),
+          borderRadius: BorderRadius.circular(r(14)),
           borderSide: BorderSide(color: primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(r(AppConstants.borderRadiusMedium)),
-          borderSide: BorderSide(color: error),
+          borderRadius: BorderRadius.circular(r(14)),
+          borderSide: BorderSide(color: error, width: 1.2),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(r(14)),
+          borderSide: BorderSide(color: error, width: 1.5),
         ),
         filled: true,
         fillColor: inputFill,
         labelStyle: TextStyle(
           color: greyText,
-          fontSize: sp(AppConstants.textSizeMedium),
+          fontSize: sp(AppConstants.textSizeSmall),
           fontFamily: fontFamily,
         ),
         hintStyle: TextStyle(
@@ -540,30 +555,40 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: cardBg,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(r(AppConstants.borderRadiusLarge)),
+          side: BorderSide(color: divider, width: 1),
         ),
-        elevation: AppConstants.elevationStandard,
+        elevation: 0,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(r(AppConstants.borderRadiusLarge)),
+          borderRadius: BorderRadius.circular(r(20)),
+          side: BorderSide(color: divider, width: 1),
         ),
         titleTextStyle: TextStyle(
           color: textPrimary,
           fontFamily: fontFamily,
-          fontSize: sp(AppConstants.textSizeXLarge),
-          fontWeight: FontWeight.bold,
+          fontSize: sp(AppConstants.textSizeLarge),
+          fontWeight: FontWeight.w600,
         ),
         contentTextStyle: TextStyle(
           color: onSurface,
           fontFamily: fontFamily,
-          fontSize: sp(AppConstants.textSizeMedium),
+          fontSize: sp(AppConstants.textSizeSmall),
+          height: 1.45,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        showDragHandle: true,
+        dragHandleColor: divider,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(r(AppConstants.borderRadiusXLarge)),
@@ -572,18 +597,20 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(r(AppConstants.borderRadiusSmall)),
+          borderRadius: BorderRadius.circular(r(14)),
         ),
         contentTextStyle: TextStyle(
           fontFamily: fontFamily,
           fontSize: sp(AppConstants.textSizeSmall),
+          fontWeight: FontWeight.w500,
           color: onPrimary,
         ),
       ),
       dividerTheme: DividerThemeData(
         color: divider,
-        thickness: 1,
+        thickness: 0.75,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: primary,

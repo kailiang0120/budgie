@@ -3,9 +3,12 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../data/infrastructure/services/settings_service.dart';
+import '../../di/injection_container.dart' as di;
 import '../../domain/entities/financial_goal.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_theme.dart';
+import '../utils/currency_formatter.dart';
 import 'custom_text_field.dart';
 import 'goal_icon_selector.dart';
 import 'submit_button.dart';
@@ -118,26 +121,66 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
+    final currency = di.sl.isRegistered<SettingsService>()
+        ? di.sl<SettingsService>().currency
+        : 'MYR';
+    final currencySymbol = CurrencyFormatter.getCurrencySymbol(currency);
+
     return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingLarge.w,
+        vertical: AppConstants.spacingXXLarge.h,
+      ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+        borderRadius: BorderRadius.circular(20.r),
       ),
       child: SingleChildScrollView(
         child: Padding(
-          padding: AppConstants.containerPaddingLarge,
+          padding: EdgeInsets.all(AppConstants.spacingXLarge.w),
           child: Form(
             key: _formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  _isEditing ? 'Edit Goal' : 'Create New Goal',
-                  style: TextStyle(
-                    fontSize: AppConstants.textSizeXLarge.sp,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
+                Row(
+                  children: [
+                    Container(
+                      width: 36.r,
+                      height: 36.r,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Icon(
+                        Icons.flag_rounded,
+                        size: 20.sp,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    SizedBox(width: AppConstants.spacingMedium.w),
+                    Expanded(
+                      child: Text(
+                        _isEditing ? 'Edit Goal' : 'New Goal',
+                        style: TextStyle(
+                          fontSize: AppConstants.textSizeXLarge.sp,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: AppConstants.iconSizeMedium.sp,
+                        color: appColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
                 SizedBox(height: AppConstants.spacingLarge.h),
                 GoalIconSelector(
@@ -152,7 +195,7 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
                 CustomTextField(
                   controller: _titleController,
                   labelText: 'Goal Title',
-                  hintText: 'e.g., New Car, Vacation, etc.',
+                  hintText: 'e.g., Vacation',
                   isRequired: true,
                   validator: (value) {
                     if (value == null || value.isEmpty) {
@@ -166,50 +209,90 @@ class _GoalFormDialogState extends State<GoalFormDialog> {
                   controller: _amountController,
                   labelText: 'Target Amount',
                   hintText: 'e.g., 5000',
-                  currencySymbol: 'MYR',
+                  currencySymbol: currencySymbol,
                   isRequired: true,
                 ),
                 SizedBox(height: AppConstants.spacingMedium.h),
-                InkWell(
-                  onTap: () => _selectDate(context),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Deadline',
-                      suffixIcon: Icon(Icons.calendar_today),
-                    ),
-                    child: Text(
-                      DateFormat('dd MMM yyyy').format(_deadline),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _selectDate(context),
+                    borderRadius: BorderRadius.circular(14.r),
+                    child: Ink(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppConstants.spacingLarge.w,
+                        vertical: AppConstants.spacingMedium.h,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14.r),
+                        border: Border.all(
+                          color: theme.dividerColor.withValues(alpha: 0.75),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_rounded,
+                            size: 18.sp,
+                            color: appColors.textSecondary,
+                          ),
+                          SizedBox(width: AppConstants.spacingMedium.w),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Deadline',
+                                  style: TextStyle(
+                                    fontSize: AppConstants.textSizeXSmall.sp,
+                                    color: appColors.textSecondary,
+                                  ),
+                                ),
+                                SizedBox(height: 2.h),
+                                Text(
+                                  DateFormat('dd MMM yyyy').format(_deadline),
+                                  style: AppTheme.tabular(
+                                    TextStyle(
+                                      fontSize: AppConstants.textSizeLarge.sp,
+                                      fontWeight: FontWeight.w500,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: appColors.textSecondary,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                SizedBox(height: AppConstants.spacingLarge.h),
+                SizedBox(height: AppConstants.spacingXLarge.h),
                 Row(
                   children: [
                     Expanded(
-                      child: TextButton(
+                      child: SubmitButton.outlined(
+                        text: 'Cancel',
+                        color: appColors.textSecondary,
+                        borderRadius: AppConstants.borderRadiusMedium,
+                        height: 46.0,
                         onPressed: () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.symmetric(
-                            vertical: AppConstants.spacingMedium.h,
-                          ),
-                        ),
-                        child: Text(
-                          'CANCEL',
-                          style: TextStyle(
-                            fontSize: AppConstants.textSizeMedium.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                       ),
                     ),
                     SizedBox(width: AppConstants.spacingMedium.w),
                     Expanded(
                       flex: 2,
                       child: SubmitButton(
-                        text: _isEditing ? 'UPDATE' : 'CREATE',
+                        text: _isEditing ? 'Update' : 'Create',
                         isLoading: false,
-                        borderRadius: AppConstants.borderRadiusLarge,
-                        height: AppConstants.componentHeightStandard,
+                        borderRadius: AppConstants.borderRadiusMedium,
+                        height: 46.0,
                         onPressed: _saveGoal,
                       ),
                     ),

@@ -40,7 +40,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   final Map<String, Map<String, dynamic>> _permissionStatus = {
     'Notifications': {
       'granted': false,
-      'description': 'Detect expenses from SMS and notifications automatically',
+      'description': 'Auto-detect expenses from notifications',
       'icon': Icons.notifications_outlined,
       'required': true,
       'available': true,
@@ -287,20 +287,27 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     final colorScheme = theme.colorScheme;
 
     return Container(
-      padding: AppConstants.screenPadding,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingLarge.w,
+        vertical: AppConstants.spacingMedium.h,
+      ),
       child: Row(
         children: List.generate(_totalPages, (index) {
+          final isActive = index == _currentPage;
+          final isCompleted = index < _currentPage;
           return Expanded(
-            child: Container(
-              height: 4.h,
+            child: AnimatedContainer(
+              duration: AppConstants.animationDurationShort,
+              height: 5.h,
               margin: EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingXSmall.w),
+                  horizontal: AppConstants.spacingXXSmall.w),
               decoration: BoxDecoration(
-                color: index <= _currentPage
+                color: isActive
                     ? colorScheme.primary
-                        .withAlpha((255 * AppConstants.opacityHigh).toInt())
-                    : theme.cardColor,
-                borderRadius: BorderRadius.circular(2.r),
+                    : (isCompleted
+                        ? colorScheme.primary.withValues(alpha: 0.45)
+                        : theme.dividerColor.withValues(alpha: 0.35)),
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
           );
@@ -342,7 +349,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
           Text(
-            'Your intelligent budget companion that helps you track, analyze, and optimize your spending habits effortlessly.',
+            'Track expenses, manage budgets, and hit your goals.',
             style: TextStyle(
               fontSize: AppConstants.textSizeLarge.sp,
               color: appColors.textSecondary,
@@ -353,18 +360,22 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           SizedBox(height: AppConstants.spacingXXLarge.h),
           CustomCard(
             margin: EdgeInsets.zero,
-            elevation: 0,
-            border: Border.all(
-              color: colorScheme.primary
-                  .withAlpha((255 * AppConstants.opacityMedium).toInt()),
-              width: 1,
-            ),
+            tonal: true,
+            borderColor: colorScheme.primary.withValues(alpha: 0.25),
             child: Column(
               children: [
-                Icon(
-                  Icons.lightbulb_outline,
-                  size: AppConstants.iconSizeLarge.sp,
-                  color: colorScheme.primary,
+                Container(
+                  width: 48.r,
+                  height: 48.r,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
+                  child: Icon(
+                    Icons.lightbulb_outline_rounded,
+                    size: AppConstants.iconSizeLarge.sp,
+                    color: colorScheme.primary,
+                  ),
                 ),
                 SizedBox(height: AppConstants.spacingMedium.h),
                 Text(
@@ -377,7 +388,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 ),
                 SizedBox(height: AppConstants.spacingSmall.h),
                 Text(
-                  'Get insights, track expenses automatically, and stay within budget with our intelligent features.',
+                  'Automatic tracking, smart insights, and simple budgeting.',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeMedium.sp,
                     color: appColors.textSecondary,
@@ -402,20 +413,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       {
         'icon': Icons.receipt_long_outlined,
         'title': 'Expense Tracking',
-        'description':
-            'Automatically detect and categorize your expenses from notifications'
+        'description': 'Auto-detect expenses from notifications.'
       },
       {
         'icon': Icons.analytics_outlined,
         'title': 'Smart Analytics',
-        'description':
-            'Get detailed insights about your spending patterns and trends'
+        'description': 'Clear spending trends and breakdowns.'
       },
       {
         'icon': Icons.account_balance_outlined,
         'title': 'Budget Management',
-        'description':
-            'Set budgets and get reallocation suggestions when you\'re overspending'
+        'description': 'Budget limits with smart rebalancing.'
       },
     ];
 
@@ -441,7 +449,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ),
           SizedBox(height: AppConstants.spacingXLarge.h),
           Text(
-            'Discover what makes Budgie your perfect financial companion',
+            'Everything you need to manage your money.',
             style: TextStyle(
               fontSize: AppConstants.textSizeLarge.sp,
               color: appColors.textSecondary,
@@ -451,21 +459,15 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ),
           SizedBox(height: AppConstants.spacingXXLarge.h),
           ...features.map((feature) => CustomCard(
-                elevation: 0,
-                border: Border.all(
-                  color: colorScheme.primary
-                      .withAlpha((255 * AppConstants.opacityMedium).toInt()),
-                  width: 1,
-                ),
+                margin: EdgeInsets.only(bottom: AppConstants.spacingMedium.h),
                 child: Row(
                   children: [
                     Container(
-                      padding: AppConstants.containerPaddingMedium,
+                      width: 48.r,
+                      height: 48.r,
                       decoration: BoxDecoration(
-                        color: colorScheme.primary.withAlpha(
-                            (255 * AppConstants.opacityOverlay).toInt()),
-                        borderRadius: BorderRadius.circular(
-                            AppConstants.borderRadiusMedium.r),
+                        color: colorScheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14.r),
                       ),
                       child: Icon(
                         feature['icon'] as IconData,
@@ -486,7 +488,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                               color: colorScheme.onSurface,
                             ),
                           ),
-                          SizedBox(height: AppConstants.spacingSmall.h),
+                          SizedBox(height: AppConstants.spacingXSmall.h),
                           Text(
                             feature['description'] as String,
                             style: TextStyle(
@@ -523,19 +525,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-          SizedBox(
-            width: 200.w,
-            height: 150.h,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.auto_awesome,
-                  size: 100.sp,
-                  color: appColors.warning,
-                ),
-                SizedBox(height: AppConstants.spacingSmall.h),
-              ],
+          Container(
+            width: 104.r,
+            height: 104.r,
+            decoration: BoxDecoration(
+              color: appColors.warning.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.auto_awesome_rounded,
+              size: 52.sp,
+              color: appColors.warning,
             ),
           ),
           SizedBox(height: AppConstants.spacingXXLarge.h),
@@ -550,7 +550,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
           Text(
-            'Let Budgie intelligently adjust your budget based on your spending patterns and financial goals.',
+            'Adjust category limits automatically from your habits.',
             style: TextStyle(
               fontSize: AppConstants.textSizeLarge.sp,
               color: appColors.textSecondary,
@@ -561,18 +561,22 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           SizedBox(height: AppConstants.spacingXXLarge.h),
           CustomCard(
             margin: EdgeInsets.zero,
-            elevation: 0,
-            border: Border.all(
-              color: appColors.success
-                  .withAlpha((255 * AppConstants.opacityMedium).toInt()),
-              width: 1,
-            ),
+            tonal: true,
+            borderColor: appColors.success.withValues(alpha: 0.28),
             child: Column(
               children: [
-                Icon(
-                  Icons.trending_up,
-                  size: AppConstants.iconSizeLarge.sp,
-                  color: appColors.success,
+                Container(
+                  width: 48.r,
+                  height: 48.r,
+                  decoration: BoxDecoration(
+                    color: appColors.success.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
+                  child: Icon(
+                    Icons.trending_up_rounded,
+                    size: AppConstants.iconSizeLarge.sp,
+                    color: appColors.success,
+                  ),
                 ),
                 SizedBox(height: AppConstants.spacingMedium.h),
                 Text(
@@ -585,7 +589,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 ),
                 SizedBox(height: AppConstants.spacingSmall.h),
                 Text(
-                  '• Analyze spending patterns\n• Suggest budget adjustments\n• Optimize category allocations\n• Achieve financial goals faster',
+                  '• Spot spending patterns\n• Rebalance categories\n• Reach goals faster',
                   style: TextStyle(
                     fontSize: AppConstants.textSizeMedium.sp,
                     color: appColors.textSecondary,
@@ -638,17 +642,13 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           SizedBox(height: AppConstants.spacingMedium.h),
           CustomCard(
             margin: EdgeInsets.zero,
-            elevation: 0,
-            border: Border.all(
-              color: colorScheme.primary
-                  .withAlpha((255 * AppConstants.opacityMedium).toInt()),
-              width: 1,
-            ),
+            tonal: true,
+            borderColor: colorScheme.primary.withValues(alpha: 0.25),
             child: Row(
               children: [
                 Container(
-                  width: 50.w,
-                  height: 50.h,
+                  width: 46.r,
+                  height: 46.r,
                   decoration: BoxDecoration(
                     color: grantedRequiredCount == requiredCount
                         ? appColors.success
@@ -657,7 +657,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   ),
                   child: Icon(
                     grantedRequiredCount == requiredCount
-                        ? Icons.check_circle
+                        ? Icons.check_circle_rounded
                         : Icons.shield_outlined,
                     color: grantedRequiredCount == requiredCount
                         ? appColors.onSuccess
@@ -694,7 +694,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ),
           SizedBox(height: AppConstants.spacingLarge.h),
           Text(
-            'Tap each permission to grant access. Don\'t worry - you can change these later in settings!',
+            'Grant access below. You can change this anytime in Settings.',
             style: TextStyle(
               fontSize: AppConstants.textSizeMedium.sp,
               color: appColors.textSecondary,
@@ -721,7 +721,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 return CustomCard(
                   margin:
                       EdgeInsets.only(bottom: AppConstants.spacingMedium.h),
-                  elevation: 0,
                   onTap: isGranted || isRequesting || !isAvailable
                       ? null
                       : () => _requestIndividualPermission(
@@ -730,45 +729,40 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     color: isGranted
                         ? appColors.success
                         : (!isAvailable
-                            ? appColors.textSecondary.withAlpha(
-                                (255 * AppConstants.opacityLow).toInt())
+                            ? appColors.textSecondary.withValues(alpha: 0.2)
                             : (isRequired
-                                ? permissionColor.withAlpha(
-                                    (255 * AppConstants.opacityMedium).toInt())
-                                : appColors.textSecondary.withAlpha(
-                                    (255 * AppConstants.opacityMedium)
-                                        .toInt()))),
-                    width: isGranted ? 2 : 1,
+                                ? permissionColor.withValues(alpha: 0.35)
+                                : appColors.textSecondary
+                                    .withValues(alpha: 0.25))),
+                    width: isGranted ? 1.5 : 1,
                   ),
                   child: Row(
                     children: [
                       Container(
-                        width: 50.w,
-                        height: 50.h,
+                        width: 48.r,
+                        height: 48.r,
                         decoration: BoxDecoration(
                           color: isGranted
                               ? appColors.success
                               : (!isAvailable
-                                  ? appColors.textSecondary.withAlpha(
-                                      (255 * AppConstants.opacityLow).toInt())
+                                  ? appColors.textSecondary
+                                      .withValues(alpha: 0.12)
                                   : (isRequesting
-                                      ? permissionColor.withAlpha(
-                                          (255 * AppConstants.opacityMedium)
-                                              .toInt())
-                                      : permissionColor.withAlpha(
-                                          (255 * AppConstants.opacityOverlay)
-                                              .toInt()))),
-                          borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusMedium.r),
+                                      ? permissionColor.withValues(alpha: 0.2)
+                                      : permissionColor
+                                          .withValues(alpha: 0.14))),
+                          borderRadius: BorderRadius.circular(14.r),
                         ),
                         child: isRequesting
-                            ? SizedBox(
-                                width: 20.w,
-                                height: 20.h,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      permissionColor),
+                            ? Center(
+                                child: SizedBox(
+                                  width: 20.r,
+                                  height: 20.r,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                        permissionColor),
+                                  ),
                                 ),
                               )
                             : Icon(
@@ -928,33 +922,49 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 
   Widget _buildNavigationButtons(BuildContext context) {
+    final theme = Theme.of(context);
     final appColors = context.appColors;
 
     return Container(
-      padding: AppConstants.screenPadding,
-      child: Row(
-        children: [
-          if (_currentPage > 0)
-            Expanded(
-              child: SubmitButton.outlined(
-                text: 'Previous',
-                color: appColors.textSecondary,
-                borderRadius: AppConstants.borderRadiusXLarge,
-                height: 52.0,
-                onPressed: _previousPage,
-              ),
-            ),
-          if (_currentPage > 0) SizedBox(width: AppConstants.spacingLarge.w),
-          Expanded(
-            child: SubmitButton(
-              text: _currentPage == _totalPages - 1 ? 'Get Started' : 'Next',
-              isLoading: false,
-              borderRadius: AppConstants.borderRadiusXLarge,
-              height: 52.0,
-              onPressed: _nextPage,
-            ),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        border: Border(
+          top: BorderSide(
+            color: theme.dividerColor.withValues(alpha: 0.4),
+            width: 0.75,
           ),
-        ],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: AppConstants.screenPadding,
+          child: Row(
+            children: [
+              if (_currentPage > 0)
+                Expanded(
+                  child: SubmitButton.outlined(
+                    text: 'Back',
+                    color: appColors.textSecondary,
+                    borderRadius: AppConstants.borderRadiusMedium,
+                    height: 48.0,
+                    onPressed: _previousPage,
+                  ),
+                ),
+              if (_currentPage > 0) SizedBox(width: AppConstants.spacingLarge.w),
+              Expanded(
+                child: SubmitButton(
+                  text:
+                      _currentPage == _totalPages - 1 ? 'Get Started' : 'Next',
+                  isLoading: false,
+                  borderRadius: AppConstants.borderRadiusMedium,
+                  height: 48.0,
+                  onPressed: _nextPage,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

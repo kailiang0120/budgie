@@ -18,6 +18,7 @@ class SnackbarUtils {
     _show(
       context,
       message: message,
+      icon: Icons.check_circle_rounded,
       backgroundColor: appColors.success,
       foregroundColor: appColors.onSuccess,
       duration: duration,
@@ -35,6 +36,7 @@ class SnackbarUtils {
     _show(
       context,
       message: message,
+      icon: Icons.error_rounded,
       backgroundColor: colorScheme.error,
       foregroundColor: colorScheme.onError,
       duration: duration,
@@ -52,6 +54,7 @@ class SnackbarUtils {
     _show(
       context,
       message: message,
+      icon: Icons.warning_rounded,
       backgroundColor: appColors.warning,
       foregroundColor: appColors.onWarning,
       duration: duration,
@@ -69,6 +72,7 @@ class SnackbarUtils {
     _show(
       context,
       message: message,
+      icon: Icons.info_rounded,
       backgroundColor: colorScheme.primary,
       foregroundColor: colorScheme.onPrimary,
       duration: duration,
@@ -83,12 +87,17 @@ class SnackbarUtils {
     bool floating = true,
   }) {
     final appColors = context.appColors;
-    final colorScheme = Theme.of(context).colorScheme;
+    final bg = appColors.textSecondary;
+    final fg =
+        ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
+            ? Colors.white
+            : const Color(0xFF1A1A19);
     _show(
       context,
       message: message,
-      backgroundColor: appColors.textSecondary,
-      foregroundColor: colorScheme.onPrimary,
+      icon: Icons.notifications_none_rounded,
+      backgroundColor: bg,
+      foregroundColor: fg,
       duration: duration,
       floating: floating,
     );
@@ -97,6 +106,7 @@ class SnackbarUtils {
   static void _show(
     BuildContext context, {
     required String message,
+    required IconData icon,
     required Color backgroundColor,
     required Color foregroundColor,
     required Duration duration,
@@ -107,19 +117,32 @@ class SnackbarUtils {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: TextStyle(color: foregroundColor),
+        content: Row(
+          children: [
+            Icon(icon, size: 18.sp, color: foregroundColor),
+            SizedBox(width: 10.w),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w500,
+                  color: foregroundColor,
+                ),
+              ),
+            ),
+          ],
         ),
         backgroundColor: backgroundColor,
+        elevation: 0,
         duration: duration,
         behavior:
             floating ? SnackBarBehavior.floating : SnackBarBehavior.fixed,
         margin: floating ? EdgeInsets.all(AppConstants.spacingLarge.w) : null,
         shape: floating
             ? RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(AppConstants.borderRadiusSmall.r),
+                borderRadius: BorderRadius.circular(14.r),
               )
             : null,
       ),

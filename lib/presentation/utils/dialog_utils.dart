@@ -2,14 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'app_constants.dart';
+import 'app_theme.dart';
 
 /// Utility class for showing centralized themed dialogs throughout the app.
 class DialogUtils {
   DialogUtils._();
 
   static RoundedRectangleBorder get _dialogShape => RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge.r),
+        borderRadius: BorderRadius.circular(20.r),
       );
+
+  static Color _foregroundFor(Color background, ColorScheme colorScheme) {
+    if (background == colorScheme.error) return colorScheme.onError;
+    if (background == colorScheme.primary) return colorScheme.onPrimary;
+    return ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+        ? Colors.white
+        : const Color(0xFF1A1A19);
+  }
 
   /// Shows a loading dialog with optional message.
   static void showLoadingDialog(BuildContext context, {String? message}) {
@@ -21,18 +30,26 @@ class DialogUtils {
         return Dialog(
           shape: _dialogShape,
           child: Padding(
-            padding: EdgeInsets.all(AppConstants.spacingXLarge.w),
+            padding: EdgeInsets.all(24.w),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(
-                  color: theme.colorScheme.primary,
+                SizedBox(
+                  width: 32.r,
+                  height: 32.r,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.8,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
                 SizedBox(height: AppConstants.spacingLarge.h),
                 Text(
                   message ?? AppConstants.loadingText,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: AppConstants.textSizeSmall.sp,
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w500,
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
@@ -55,43 +72,69 @@ class DialogUtils {
     IconData? icon,
   }) async {
     final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
     final effectiveConfirmColor = confirmColor ?? colorScheme.primary;
-    final effectiveForegroundColor = confirmColor == colorScheme.error
-        ? colorScheme.onError
-        : colorScheme.onPrimary;
+    final effectiveForegroundColor =
+        _foregroundFor(effectiveConfirmColor, colorScheme);
 
     return showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
           shape: _dialogShape,
+          titlePadding: EdgeInsets.fromLTRB(22.w, 22.h, 22.w, 10.h),
+          contentPadding: EdgeInsets.fromLTRB(22.w, 0, 22.w, 18.h),
+          actionsPadding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 16.h),
           title: Row(
             children: [
               if (icon != null) ...[
-                Icon(
-                  icon,
-                  color: effectiveConfirmColor,
-                  size: AppConstants.iconSizeLarge.sp,
+                Container(
+                  width: 36.r,
+                  height: 36.r,
+                  decoration: BoxDecoration(
+                    color: effectiveConfirmColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: effectiveConfirmColor,
+                    size: 20.sp,
+                  ),
                 ),
-                SizedBox(width: AppConstants.spacingSmall.w),
+                SizedBox(width: 12.w),
               ],
               Expanded(child: Text(title)),
             ],
           ),
-          content: Text(content),
+          content: Text(
+            content,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 14.sp,
+              height: 1.45,
+              color: appColors.textSecondary,
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(cancelText),
+              child: Text(
+                cancelText,
+                style: TextStyle(color: appColors.textSecondary),
+              ),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               style: ElevatedButton.styleFrom(
                 backgroundColor: effectiveConfirmColor,
                 foregroundColor: effectiveForegroundColor,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
                 padding: EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingLarge.w,
-                  vertical: AppConstants.spacingSmall.h,
+                  horizontal: 18.w,
+                  vertical: 10.h,
                 ),
               ),
               child: Text(confirmText),
@@ -129,16 +172,35 @@ class DialogUtils {
     required String message,
     String buttonText = 'OK',
   }) async {
+    final appColors = context.appColors;
     await showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
           shape: _dialogShape,
+          titlePadding: EdgeInsets.fromLTRB(22.w, 22.h, 22.w, 10.h),
+          contentPadding: EdgeInsets.fromLTRB(22.w, 0, 22.w, 18.h),
+          actionsPadding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 16.h),
           title: Text(title),
-          content: Text(message),
+          content: Text(
+            message,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 14.sp,
+              height: 1.45,
+              color: appColors.textSecondary,
+            ),
+          ),
           actions: <Widget>[
-            TextButton(
+            ElevatedButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
+              style: ElevatedButton.styleFrom(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
+              ),
               child: Text(buttonText),
             ),
           ],

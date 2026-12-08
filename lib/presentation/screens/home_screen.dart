@@ -5,28 +5,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 
-import '../viewmodels/expenses_viewmodel.dart';
-import '../viewmodels/budget_viewmodel.dart';
-import '../viewmodels/goals_viewmodel.dart';
-import '../widgets/expense_card.dart';
-import '../widgets/bottom_nav_bar.dart';
-import '../widgets/date_picker_button.dart';
-import '../widgets/animated_float_button.dart';
-import '../widgets/home_budget_card.dart';
-import '../widgets/funding_preview_dialog.dart';
-import '../widgets/goal_snapshot_card.dart';
-import '../utils/app_constants.dart';
-import '../utils/snackbar_utils.dart';
-import '../widgets/state_placeholder.dart';
-import '../utils/currency_formatter.dart';
-import '../utils/dialog_utils.dart';
-// Using theme from MaterialApp
-import 'add_expense_screen.dart';
-import 'add_budget_screen.dart';
-
+import '../../app/routing/page_transition.dart';
 import '../../core/constants/routes.dart';
 import '../../data/infrastructure/services/settings_service.dart';
-import '../../app/routing/page_transition.dart';
+import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
+import '../utils/currency_formatter.dart';
+import '../utils/dialog_utils.dart';
+import '../utils/snackbar_utils.dart';
+import '../viewmodels/budget_viewmodel.dart';
+import '../viewmodels/expenses_viewmodel.dart';
+import '../viewmodels/goals_viewmodel.dart';
+import '../widgets/animated_float_button.dart';
+import '../widgets/bottom_nav_bar.dart';
+import '../widgets/date_picker_button.dart';
+import '../widgets/expense_card.dart';
+import '../widgets/funding_preview_dialog.dart';
+import '../widgets/goal_snapshot_card.dart';
+import '../widgets/home_budget_card.dart';
+import '../widgets/state_placeholder.dart';
+import '../widgets/status_badge.dart';
+import 'add_budget_screen.dart';
+import 'add_expense_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -38,54 +38,31 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late DateTime _selectedDate;
   DateFilterMode _filterMode = DateFilterMode.month;
-  // Removed: StreamSubscription<NotificationNavigationAction>? _navigationSubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-
-    // Initialize with current date as default
     _selectedDate = DateTime.now();
 
-    // Initialize filters in post-frame callback to avoid build phase issues
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _initializeFilters();
-
-        // Auto refresh both expenses and budget when the home screen loads
         _refreshData();
-
         Provider.of<GoalsViewModel>(context, listen: false).init();
-
-        // Force budget refresh to ensure it's loaded
         final monthId = _getBudgetMonthId();
-        debugPrint('home_screen: Diagnostic output redacted');
         Provider.of<BudgetViewModel>(context, listen: false)
             .refreshBudget(monthId);
       }
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Remove initialization from didChangeDependencies to avoid build phase issues
-  }
-
   void _initializeFilters() {
     try {
       final vm = Provider.of<ExpensesViewModel>(context, listen: false);
-
-      // Use the screen-specific filter settings
       _selectedDate = vm.getScreenFilterDate('home');
       _filterMode = vm.getFilterMode('home');
-
-      debugPrint('home_screen: Diagnostic output redacted');
-
-      // Apply the filter using the new filter mode system
       vm.setFilterMode(_filterMode, _selectedDate, screenKey: 'home');
-
       setState(() {});
     } catch (e) {
       debugPrint('home_screen: Diagnostic output redacted');
@@ -94,11 +71,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  // Removed: void _setupNavigationListener() { ... }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // When the app is resumed, refresh the data
     if (state == AppLifecycleState.resumed && mounted) {
       Provider.of<ExpensesViewModel>(context, listen: false).refreshData();
       Provider.of<BudgetViewModel>(context, listen: false).loadBudget(
@@ -114,19 +88,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   String _getMonthIdFromDate(DateTime date) {
-    // Format with leading zero for month to ensure consistent format
     return '${date.year}-${date.month.toString().padLeft(2, '0')}';
   }
 
-  /// Get budget month ID based on current filter mode and selected date
   String _getBudgetMonthId() {
     switch (_filterMode) {
       case DateFilterMode.day:
       case DateFilterMode.month:
-        // For day and month filters, use the month containing the selected date
         return _getMonthIdFromDate(_selectedDate);
       case DateFilterMode.year:
-        // For year filter, use current month of the selected year
         final now = DateTime.now();
         final yearDate = DateTime(_selectedDate.year, now.month, 1);
         return _getMonthIdFromDate(yearDate);
@@ -140,19 +110,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     try {
       final vm = Provider.of<ExpensesViewModel>(context, listen: false);
-
-      // First clear any cached data
       vm.refreshData();
-
-      // Then apply the new filter using the filter mode system
       vm.setFilterMode(_filterMode, _selectedDate, screenKey: 'home');
 
-      // Also update budget for the selected month using smart filtering
       final budgetVM = Provider.of<BudgetViewModel>(context, listen: false);
-      final monthId = _getBudgetMonthId();
-
-      // Use refreshBudget to ensure we get fresh data
-      budgetVM.refreshBudget(monthId);
+      budgetVM.refreshBudget(_getBudgetMonthId());
     } catch (e) {
       debugPrint('home_screen: Diagnostic output redacted');
     }
@@ -175,17 +137,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     Navigator.push(
       context,
       PageTransition(
-        child: AddBudgetScreen(
-          monthId: _getBudgetMonthId(),
-        ),
+        child: AddBudgetScreen(monthId: _getBudgetMonthId()),
         type: TransitionType.slideRight,
       ),
     ).then((result) {
-      // Refresh budget data when returning from budget screen
       if (mounted) {
-        debugPrint('home_screen: Diagnostic output redacted');
-
-        // Run the shared refresh path once to load budgets, expenses, and goals
         _refreshData();
       }
     });
@@ -208,10 +164,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final settings = Provider.of<SettingsService>(context, listen: false);
         final currency = settings.currency;
         final summary = hasGoals && availableSavings > 0
-            ? 'You have ${CurrencyFormatter.formatAmount(availableSavings, currency)} ready to allocate.'
+            ? '${CurrencyFormatter.formatAmount(availableSavings, currency)} ready to allocate'
             : availableSavings > 0
-                ? 'You have ${CurrencyFormatter.formatAmount(availableSavings, currency)} saved. Create a goal to put it to work.'
-                : 'No surplus savings awaiting allocation. Keep tracking your budget to free up funds.';
+                ? '${CurrencyFormatter.formatAmount(availableSavings, currency)} saved — add a goal'
+                : 'No surplus savings yet';
         final recommendation = goalsVM.goalRecommendations.isNotEmpty
             ? goalsVM.goalRecommendations.first
             : null;
@@ -232,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             isAllocating: goalsVM.isFundingGoals,
             onAllocate: () => _handleAllocateSavings(goalsVM),
             onManage: () => Navigator.pushNamed(context, Routes.goals),
-            manageLabel: 'Manage Goals',
+            manageLabel: 'Goals',
           ),
         );
       },
@@ -240,31 +196,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _handleAllocateSavings(GoalsViewModel goalsVM) async {
-    if (!mounted || goalsVM.isFundingGoals) {
-      return;
-    }
+    if (!mounted || goalsVM.isFundingGoals) return;
 
     if (goalsVM.availableSavings <= 0) {
       DialogUtils.showInfoDialog(
         context,
         title: 'No Savings Available',
-        message:
-            'There are no surplus savings to allocate right now. Try refreshing after tracking new expenses or closing the month.',
+        message: 'No surplus savings to allocate yet.',
       );
       return;
     }
 
     final distribution = await goalsVM.previewFundingDistribution();
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
 
     if (distribution.isEmpty) {
       DialogUtils.showInfoDialog(
         context,
         title: 'Allocation Not Required',
-        message:
-            'Great news! Your active goals are already fully funded with the current savings.',
+        message: 'All active goals are already funded.',
       );
       return;
     }
@@ -276,9 +226,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       goals: goalsVM.goals,
       onConfirm: () async {
         final success = await goalsVM.allocateSavingsToGoals();
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
 
         if (success) {
           SnackbarUtils.showInfo(
@@ -325,72 +273,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  // Method to refresh both expenses and budget data
   Future<void> _refreshData() async {
-    if (!mounted) {
-      debugPrint(
-          '🏠 HomeScreen: _refreshData called but widget is not mounted');
-      return;
-    }
-
-    debugPrint('🏠 HomeScreen: Manual refresh triggered');
+    if (!mounted) return;
 
     try {
-      setState(() {
-        // Show loading indicator if needed
-      });
-
       final expensesVM = Provider.of<ExpensesViewModel>(context, listen: false);
       final budgetVM = Provider.of<BudgetViewModel>(context, listen: false);
       final monthId = _getBudgetMonthId();
 
-      // Step 1: Clear any cached data and refresh expenses from source
-      debugPrint('🏠 HomeScreen: Refreshing expenses data...');
       await expensesVM.refreshData();
-
-      // Step 2: Reapply current filter settings for home screen
-      debugPrint('🏠 HomeScreen: Reapplying filter for home screen...');
       expensesVM.setFilterMode(_filterMode, _selectedDate, screenKey: 'home');
 
-      // Step 3: Get the filtered expenses for the current month/day
       final currentExpenses = _filterMode == DateFilterMode.day
-          ? expensesVM
-              .filteredExpenses // Use filtered expenses when filtering by day
+          ? expensesVM.filteredExpenses
           : expensesVM.getExpensesForMonth(
               _selectedDate.year, _selectedDate.month);
 
-      debugPrint('home_screen: Diagnostic output redacted');
-
-      // Step 4: Refresh budget data for the selected month (optimize by combining operations)
       if (mounted) {
-        debugPrint('home_screen: Diagnostic output redacted');
-
-        // Optimize: Use refreshBudget which internally loads and calculates
         await budgetVM.refreshBudget(monthId);
-        debugPrint('home_screen: Diagnostic output redacted');
-
-        // Only calculate budget remaining if needed (avoid redundant calculation)
         if (budgetVM.budget != null && currentExpenses.isNotEmpty) {
           await budgetVM.calculateBudgetRemaining(currentExpenses, monthId);
-          debugPrint('home_screen: Diagnostic output redacted');
         }
 
         final goalsVM = Provider.of<GoalsViewModel>(context, listen: false);
         await goalsVM.init(force: true);
 
-        debugPrint('home_screen: Diagnostic output redacted');
-
-        // Force UI update only if still mounted
         if (mounted) {
-          setState(() {
-            // Update UI with fresh data
-          });
+          setState(() {});
         }
       }
     } catch (e) {
       debugPrint('home_screen: Diagnostic output redacted');
-
-      // Show error to user if needed
       if (mounted) {
         SnackbarUtils.showError(
           context,
@@ -407,78 +320,79 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final vm = context.watch<ExpensesViewModel>();
     final expenses = vm.expenses;
     final isLoading = vm.isLoading;
-
-    debugPrint('home_screen: Diagnostic output redacted');
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = context.appColors;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+        backgroundColor: theme.scaffoldBackgroundColor,
         automaticallyImplyLeading: false,
-        title: Text(
-          AppConstants.homeTitle,
-          style:
-              TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
-        ),
+        title: const Text(AppConstants.homeTitle),
         centerTitle: true,
         bottom: PreferredSize(
-          preferredSize: Size.fromHeight(1.h),
-          child: Container(
-            color: Theme.of(context).dividerColor,
-            height: 0.5.h,
-          ),
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: appColors.borderSubtle),
         ),
       ),
-
       body: isLoading
           ? Center(
-              child: CircularProgressIndicator(
-                  color: Theme.of(context).colorScheme.primary))
+              child: CircularProgressIndicator(color: colorScheme.primary),
+            )
           : RefreshIndicator(
-              color: Theme.of(context).colorScheme.primary,
-              onRefresh: () async {
-                // Use the shared refresh method to refresh both expenses and budget
-                await _refreshData();
-                // No BuildContext used after async gap
-                return;
-              },
+              color: colorScheme.primary,
+              onRefresh: _refreshData,
               child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverPadding(
-                    padding: EdgeInsets.only(top: 16.h),
-                    sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
-                  ),
-
-                  // Filter Section with improved UX design
-                  SliverPadding(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                    padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 6.h),
                     sliver: SliverToBoxAdapter(
                       child: _buildFilterSection(),
                     ),
                   ),
-
-                  // Goals & savings quick access
-                  SliverToBoxAdapter(
-                    child: _buildGoalsQuickAccessCard(),
-                  ),
-
-                  // Budget Card
                   SliverToBoxAdapter(
                     child: _buildBudgetCard(),
                   ),
-
-                  // Expense list
+                  SliverToBoxAdapter(
+                    child: _buildGoalsQuickAccessCard(),
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(18.w, 12.h, 18.w, 8.h),
+                    sliver: SliverToBoxAdapter(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Transactions',
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 15.5.sp,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          StatusBadge(
+                            label: '${expenses.length}',
+                            color: appColors.textSecondary,
+                            backgroundColor: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.6),
+                            borderColor: appColors.borderSubtle,
+                            compact: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   expenses.isEmpty
                       ? SliverPadding(
-                          padding: EdgeInsets.all(AppConstants.spacingHuge.w),
+                          padding: EdgeInsets.all(AppConstants.spacingXLarge.w),
                           sliver: const SliverToBoxAdapter(
                             child: EmptyStateWidget(
                               icon: Icons.receipt_long_outlined,
                               title: 'No expenses yet',
-                              subtitle:
-                                  'Add your first expense by tapping the + button below',
+                              subtitle: 'Tap + below to add one.',
                               compact: true,
                             ),
                           ),
@@ -488,33 +402,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             (context, index) {
                               return Padding(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal: AppConstants.spacingLarge.w),
+                                  horizontal: AppConstants.spacingLarge.w,
+                                ),
                                 child: ExpenseCard(
-                                  key: ValueKey(
-                                      expenses[index].id), // Add unique key
+                                  key: ValueKey(expenses[index].id),
                                   expense: expenses[index],
-                                  onExpenseUpdated: () {
-                                    // Use unified refresh method for complete data reload
-                                    _refreshData();
-                                  },
+                                  onExpenseUpdated: _refreshData,
                                 ),
                               );
                             },
                             childCount: expenses.length,
                           ),
                         ),
-
-                  // Padding at bottom so FAB + NavBar don't cover last card
                   SliverPadding(
                     padding: EdgeInsets.only(
-                        bottom: AppConstants.bottomPaddingWithNavBar.h),
+                      bottom: AppConstants.bottomPaddingWithNavBar.h,
+                    ),
                     sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
                   ),
                 ],
               ),
             ),
-
-      // Floating "+" button
+      extendBody: true,
       floatingActionButton: AnimatedFloatButton(
         onPressed: () {
           Navigator.push(
@@ -525,33 +434,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               settings: const RouteSettings(name: Routes.expenses),
             ),
           ).then((result) {
-            // Only refresh data if an expense was actually added (result == true)
-            debugPrint('home_screen: Diagnostic output redacted');
-            if (!mounted || result != true) {
-              debugPrint('home_screen: Diagnostic output redacted');
-              return;
-            }
-
-            debugPrint(
-                '🏠 HomeScreen: Expense added successfully, triggering refresh');
-            // Use unified refresh method for complete data reload
+            if (!mounted || result != true) return;
             _refreshData();
           });
         },
-        backgroundColor: Theme.of(context).colorScheme.primary,
+        backgroundColor: colorScheme.primary,
         shape: const CircleBorder(),
         enableFeedback: true,
         reactToRouteChange: true,
-        child: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary),
+        child: Icon(Icons.add_rounded, color: colorScheme.onPrimary),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-
-      // Bottom nav bar
       bottomNavigationBar: BottomNavBar(
         currentIndex: 0,
-        onTap: (idx) {
-          // Navigation is handled in BottomNavBar
-        },
+        onTap: (idx) {},
       ),
     );
   }

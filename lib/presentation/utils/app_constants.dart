@@ -147,7 +147,7 @@ class AppConstants {
 
   /// Border radius (design logical pixels; apply `.r` at point of use)
   static const double borderRadiusSmall = 8.0;
-  static const double borderRadiusMedium = 12.0;
+  static const double borderRadiusMedium = 14.0;
   static const double borderRadiusLarge = 16.0;
   static const double borderRadiusXLarge = 24.0;
   static const double borderRadiusCircular = 45.0;

@@ -1,93 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../utils/app_theme.dart';
+
 import '../utils/app_constants.dart';
+import '../utils/app_theme.dart';
 
-/// 自定义文本输入字段组件 - Responsive Design
+/// Shared modern fintech input field component with crisp borders and tabular numeric support.
 class CustomTextField extends StatefulWidget {
-  /// 控制器
   final TextEditingController? controller;
-
-  /// 初始值
   final String? initialValue;
-
-  /// 标签文本
   final String labelText;
-
-  /// 提示文本
   final String? hintText;
-
-  /// 帮助文本
   final String? helperText;
-
-  /// 错误文本
   final String? errorText;
-
-  /// 前缀文本
   final String? prefixText;
-
-  /// 前缀图标
   final IconData? prefixIcon;
-
-  /// 后缀文本
   final String? suffixText;
-
-  /// 后缀图标
   final IconData? suffixIcon;
-
-  /// 自定义后缀图标widget (用于更复杂的后缀)
   final Widget? suffixIconWidget;
-
-  /// 值变更回调
   final Function(String)? onChanged;
-
-  /// 验证器
   final String? Function(String?)? validator;
-
-  /// 键盘类型
   final TextInputType keyboardType;
-
-  /// 输入格式化器
   final List<TextInputFormatter>? inputFormatters;
-
-  /// 是否必填
   final bool isRequired;
-
-  /// 是否密码输入
   final bool isPassword;
-
-  /// 是否多行输入
   final bool isMultiline;
-
-  /// 最大行数
   final int? maxLines;
-
-  /// 最小行数
   final int? minLines;
-
-  /// 边框圆角
   final double borderRadius;
-
-  /// 是否启用 (用于禁用字段)
   final bool enabled;
-
-  /// 自动焦点
   final bool autofocus;
-
-  /// 文本输入操作
   final TextInputAction? textInputAction;
-
-  /// 提交回调
   final VoidCallback? onEditingComplete;
-
-  /// 字段提交回调
   final Function(String)? onFieldSubmitted;
-
-  /// 是否自动纠正
   final bool autocorrect;
-
-  /// 是否启用建议
   final bool enableSuggestions;
 
   const CustomTextField({
@@ -125,7 +71,7 @@ class CustomTextField extends StatefulWidget {
   @override
   State<CustomTextField> createState() => _CustomTextFieldState();
 
-  /// 创建一个数字输入字段
+  /// Numeric input factory.
   factory CustomTextField.number({
     TextEditingController? controller,
     String? initialValue,
@@ -165,11 +111,9 @@ class CustomTextField extends StatefulWidget {
               if (double.tryParse(value) == null) {
                 return AppConstants.invalidNumberMessage;
               }
-              // Only validate positive if zero is not allowed
               if (!allowZero && double.parse(value) <= 0) {
                 return AppConstants.positiveNumberMessage;
               }
-              // When allowZero is true, we only check for negative values
               if (allowZero && double.parse(value) < 0) {
                 return 'Value cannot be negative';
               }
@@ -189,7 +133,7 @@ class CustomTextField extends StatefulWidget {
     );
   }
 
-  /// 创建一个货币输入字段
+  /// Currency input factory.
   factory CustomTextField.currency({
     TextEditingController? controller,
     String? initialValue,
@@ -224,11 +168,9 @@ class CustomTextField extends StatefulWidget {
               if (double.tryParse(value) == null) {
                 return AppConstants.invalidNumberMessage;
               }
-              // Only validate positive if zero is not allowed
               if (!allowZero && double.parse(value) <= 0) {
                 return AppConstants.positiveNumberMessage;
               }
-              // When allowZero is true, we only check for negative values
               if (allowZero && double.parse(value) < 0) {
                 return 'Value cannot be negative';
               }
@@ -249,7 +191,6 @@ class _CustomTextFieldState extends State<CustomTextField> {
   @override
   void initState() {
     super.initState();
-    // Initialize password visibility
     _obscureText = widget.isPassword;
   }
 
@@ -260,12 +201,10 @@ class _CustomTextFieldState extends State<CustomTextField> {
   }
 
   Widget? _buildSuffixIcon() {
-    // If custom suffix widget is provided, use it
     if (widget.suffixIconWidget != null) {
       return widget.suffixIconWidget;
     }
 
-    // If it's a password field, show password visibility toggle
     if (widget.isPassword) {
       return IconButton(
         icon: Icon(
@@ -277,7 +216,6 @@ class _CustomTextFieldState extends State<CustomTextField> {
       );
     }
 
-    // Default suffix icon
     if (widget.suffixIcon != null) {
       return Icon(widget.suffixIcon, size: AppConstants.iconSizeMedium.sp);
     }
@@ -294,6 +232,8 @@ class _CustomTextFieldState extends State<CustomTextField> {
         widget.isMultiline ? (widget.maxLines ?? 5) : (widget.maxLines ?? 1);
     final effectiveMinLines =
         widget.isMultiline ? (widget.minLines ?? 3) : (widget.minLines ?? 1);
+    final isNumeric = widget.keyboardType == TextInputType.number ||
+        widget.keyboardType.index == TextInputType.number.index;
 
     return TextFormField(
       controller: widget.controller,
@@ -305,10 +245,26 @@ class _CustomTextFieldState extends State<CustomTextField> {
         helperText: widget.helperText,
         errorText: widget.errorText,
         prefixText: widget.prefixText,
+        prefixStyle: TextStyle(
+          fontFamily: AppTheme.fontFamily,
+          fontSize: 15.sp,
+          fontWeight: FontWeight.w600,
+          color: appColors.textSecondary,
+        ),
         prefixIcon: widget.prefixIcon != null
-            ? Icon(widget.prefixIcon, size: AppConstants.iconSizeMedium.sp)
+            ? Icon(
+                widget.prefixIcon,
+                size: 18.sp,
+                color: appColors.textSecondary,
+              )
             : null,
         suffixText: widget.suffixText,
+        suffixStyle: TextStyle(
+          fontFamily: AppTheme.fontFamily,
+          fontSize: 13.sp,
+          fontWeight: FontWeight.w600,
+          color: appColors.textSecondary,
+        ),
         suffixIcon: _buildSuffixIcon(),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
@@ -317,54 +273,53 @@ class _CustomTextFieldState extends State<CustomTextField> {
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
             color: appColors.borderSubtle,
-            width: 1.w,
+            width: 1,
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
             color: colorScheme.primary,
-            width: 2.w,
+            width: 1.5,
           ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
             color: colorScheme.error,
-            width: 1.w,
+            width: 1.2,
           ),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
             color: colorScheme.error,
-            width: 2.w,
+            width: 1.5,
           ),
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius.r),
           borderSide: BorderSide(
-            color: appColors.borderSubtle
-                .withAlpha((255 * AppConstants.opacityDisabled).toInt()),
-            width: 1.w,
+            color: appColors.borderSubtle.withValues(alpha: 0.5),
+            width: 1,
           ),
         ),
         filled: true,
         fillColor: widget.enabled ? theme.cardColor : appColors.disabledFill,
         labelStyle: TextStyle(
+          fontFamily: AppTheme.fontFamily,
           color: widget.enabled ? appColors.textSecondary : appColors.textMuted,
-          fontSize: AppConstants.textSizeSmall.sp,
+          fontSize: 13.5.sp,
         ),
         hintStyle: TextStyle(
-          color: widget.enabled
-              ? appColors.textMuted
-              : appColors.textMuted
-                  .withAlpha((255 * AppConstants.opacityDisabled).toInt()),
-          fontSize: AppConstants.textSizeSmall.sp,
+          fontFamily: AppTheme.fontFamily,
+          color: appColors.textMuted
+              .withValues(alpha: widget.enabled ? 0.85 : 0.5),
+          fontSize: 13.5.sp,
         ),
         contentPadding: EdgeInsets.symmetric(
           horizontal: AppConstants.spacingLarge.w,
-          vertical: AppConstants.spacingMedium.h,
+          vertical: 14.h,
         ),
       ),
       keyboardType:
@@ -382,9 +337,10 @@ class _CustomTextFieldState extends State<CustomTextField> {
               : null),
       style: TextStyle(
         fontFamily: AppTheme.fontFamily,
-        fontSize: AppConstants.textSizeMedium.sp,
-        color:
-            widget.enabled ? colorScheme.onSurface : appColors.textMuted,
+        fontSize: 15.sp,
+        fontWeight: isNumeric ? FontWeight.w600 : FontWeight.w400,
+        fontFeatures: isNumeric ? AppTheme.tabularFigures : null,
+        color: widget.enabled ? colorScheme.onSurface : appColors.textMuted,
       ),
       enabled: widget.enabled,
       autofocus: widget.autofocus,
